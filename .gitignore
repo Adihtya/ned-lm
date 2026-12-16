@@ -1,0 +1,15 @@
+.venv/
+.env
+.env.*
+data/
+runs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+.DS_Store
