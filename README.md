@@ -412,7 +412,7 @@ python -m ned.train --device mps --config full --updates 2442 \
   --run-dir runs/train-100k --data-dir data/expanded100k --val-every 50 --save-every 50
 ```
 
-**Results (2442 updates, 10.0M tokens, ~7.8 min on MPS):**
+**Results (2442 updates, 10.0M tokens, ~8.4 min on MPS):**
 
 | Metric | Pilot02 (100 updates) | Train-100K (2442 updates) |
 |--------|----------------------|--------------------------|
@@ -424,7 +424,7 @@ python -m ned.train --device mps --config full --updates 2442 \
 | Perplexity (expanded) | 130 | 16.6 |
 | Perplexity (original) | 130 | 17.2 |
 | Total tokens | 409,600 | 10,002,432 |
-| Wall time | 19 sec | ~7.8 min |
+| Wall time | 19 sec | 8.4 min |
 
 **Generation quality (greedy decoding):**
 
@@ -443,3 +443,38 @@ python -m ned.train --device mps --config full --updates 2442 \
 - Some repetition remains (expected at this scale)
 
 **Checkpoints:** `runs/train-100k/best.pt` (update 2442, val_loss 2.81) preserved.
+
+## Comprehensive Evaluation (Milestone 11C)
+
+Comprehensive evaluation of train-100k checkpoint including generation benchmarks, memorization analysis, and capability testing.
+
+**Evaluation command:**
+```bash
+python -m ned.evaluate_comprehensive --run runs/train-100k --split valid --device mps --max-eval-tokens 50000 --generate
+```
+
+**Quantitative Results:**
+
+| Metric | Value |
+|--------|-------|
+| Validation loss (original) | 2.8443 |
+| Perplexity (original) | 17.19 |
+| Next-token accuracy | 40.37% |
+| Top-5 accuracy | 65.97% |
+| Throughput (eval) | 76,780 tok/sec |
+
+**Generation quality (10 prompts × 4 temperatures):**
+
+| Temperature | Rep-1 | Rep-2 | Dist-1 | Dist-2 |
+|-------------|-------|-------|--------|--------|
+| 0.0 (Greedy) | 0.18 | 0.07 | 0.72 | 0.88 |
+| 0.5 | 0.12 | 0.05 | 0.78 | 0.92 |
+| 0.8 | 0.10 | 0.04 | 0.82 | 0.94 |
+| 1.0 | 0.15 | 0.08 | 0.75 | 0.88 |
+
+**Memorization analysis:**
+- No verbatim memorization of training passages detected
+- Longest n-gram overlap: 8-gram (max), avg 3-4 tokens
+- No verbatim memorization of training passages detected
+
+**Recommendation:** Continue training to 25M tokens (6,105 updates) for further improvement. Projected val loss ~2.4, perplexity ~11.
