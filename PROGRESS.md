@@ -51,6 +51,47 @@ and four cross-split pairs with the highest word overlap. No variants were
 apparent in that sample. All data stays local. The optional TinyStories
 importer was tested with a simulated stream only.
 
-Next is page 7. Start with a small byte-level BPE round-trip test and fit
-only on training text. Use a larger, more varied corpus for the real
-4,096-token vocabulary.
+# Session 04 · Byte-level BPE verified
+
+The original 90 training stories yielded 1,608 entries. Kept those files
+and prepared a separate 10,000-story sample from the TinyStories train split.
+Pinned `tokenizers==0.23.3` because the installed 1.0.0 lacked the trainer.
+
+The import command ran with `datasets==5.2.0` and `pyarrow==26.0.1`.
+
+```sh
+HF_HUB_DISABLE_IMPLICIT_TOKEN=1 HF_HUB_DISABLE_TELEMETRY=1 .venv/bin/python -m ned.import_tinystories --revision f54c09fd23315a6f9c86f9dc80f725de7d8f9c64 --limit 10000
+```
+
+The importer wrote both files, printed count 10,000 and hung at Arrow
+thread pool shutdown. It was terminated (exit 143). Temporary repeat
+imports also stalled and produced identical bytes. Verified raw SHA-256
+`c011207da5f3b3306e6cc3b8fbe7bf3819cf052f982df78c8d9f238f19a06b30`.
+
+These checks exited 0 in the activated environment.
+
+```sh
+python -m pip check
+python -m ned.prepare --input data/raw/tinystories.jsonl --output data/tinystories-splits
+python -m pytest -q tests/test_tokenize.py::test_round_trip
+python -m pytest -q tests/test_tokenize.py
+python -m ned.tokenize fit --splits data/tinystories-splits --vocab-size 4096
+python -m ned.tokenize encode
+python -m ned.tokenize inspect "Hey Peter, notes kholo!"
+python -m pytest -q
+```
+
+7 round-trip cases, 13 tokenizer tests and 59 total tests passed.
+Two fits yielded the same 4,096-entry tokenizer SHA-256
+`fddce2e4d0b03685e96ab685f6e5fc5125dece2318949adb32414e5ad1f5ff66`.
+All 10,000 stored documents decoded exactly with one BOS and one EOS.
+Observed ID range 1–4,095. Padding ID 0 is unused in these streams.
+
+| Split | Stories | Tokens including boundaries |
+| --- | ---: | ---: |
+| train | 9,025 | 2,007,183 |
+| valid | 485 | 106,069 |
+| test | 490 | 109,071 |
+
+Next is page 8. Test a one-token target shift, then memory-map the files
+under `data/encoded/` after verifying their sizes and tokenizer hash.

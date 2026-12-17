@@ -84,8 +84,8 @@ and replace the placeholder below. Run these commands only when you want
 to fetch a sample.
 
 ```sh
-python -m pip install datasets
-python -m ned.import_tinystories --revision YOUR_FULL_COMMIT_HASH --limit 100
+python -m pip install -c requirements-lock.txt datasets
+python -m ned.import_tinystories --revision YOUR_FULL_COMMIT_HASH --limit 10000
 python -m ned.prepare --input data/raw/tinystories.jsonl --output data/tinystories-splits
 ```
 
@@ -95,3 +95,55 @@ documents to `data/raw/tinystories.jsonl` and records the source, revision,
 limit, count and file hash in `data/raw/tinystories.source.json`. Choose a
 new `--output` file for another import. Local preparation and tests work
 offline without the optional package.
+
+The local run used [TinyStories at revision f54c09f](https://huggingface.co/datasets/roneneldan/TinyStories/tree/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64)
+by Ronen Eldan and Yuanzhi Li, listed under [CDLA-Sharing-1.0](https://cdla.dev/sharing-1-0/).
+On this Mac the importer printed the completed metadata but hung during
+Arrow shutdown. Check the sample count and SHA-256 before reusing a file
+after an interrupted process. See `PROGRESS.md` for the verified run.
+
+## Train and inspect the tokenizer
+
+Install the locked requirements in the active environment before fitting.
+The tested version of Hugging Face Tokenizers is 0.23.3. The commands
+below use the prepared TinyStories directory. Omit `--splits` to use
+`data/splits` instead.
+
+```sh
+python -m ned.tokenize fit --splits data/tinystories-splits --vocab-size 4096
+python -m ned.tokenize encode
+python -m ned.tokenize inspect "Hey Peter, notes kholo!"
+```
+
+Fitting reads only the training stories. Byte-level BPE starts with all
+256 byte values and learns which adjacent pieces to merge. The vocabulary
+includes four reserved tokens. In this run, `<pad>` is 0, `<bos>` is 1,
+`<eos>` is 2 and `<unk>` is 3. The tokenizer inserts the start and end
+markers once per story. The symbol `Ġ` in the inspection output represents
+a space. Decoding restores the original text.
+
+The 100-story development sample is too small for the full vocabulary.
+If fitting stops short, add more varied training text. A failed fit leaves
+the saved tokenizer alone. To test a smaller vocabulary in a separate
+directory, use the following commands with the original synthetic splits.
+
+```sh
+python -m ned.tokenize --data-dir data/fixture fit --splits data/splits --vocab-size 512
+python -m ned.tokenize --data-dir data/fixture encode
+```
+
+### Local outputs
+
+- `data/tokenizer.json` stores the vocabulary, merges and document markers.
+- `data/tokenizer.meta.json` records the tokenizer SHA-256, vocabulary size,
+  special IDs, prepared directory and training file hash.
+- `data/encoded/{train,valid,test}.bin` contain consecutive little-endian
+  unsigned 16-bit IDs. Each split is encoded with the same saved tokenizer.
+- `data/encoded/manifest.json` records counts, source and binary hashes,
+  the tokenizer hash and document offsets in token units. For document
+  `i`, read `ids[offsets[i]:offsets[i + 1]]` including both markers.
+
+After a new fit, run `encode` again. It verifies the hashes, checks every
+round trip and stages all three files before replacing previous output.
+Use `ned.tokenize.load_tokenizer` when reloading so literal marker strings
+inside story text remain ordinary text.
