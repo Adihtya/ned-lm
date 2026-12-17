@@ -785,6 +785,21 @@ class Trainer:
                         f"saved {saved_config.get(key)} vs current {current.get(key)}"
                     )
 
+        # Dataset splits must match (prevents resuming on different data)
+        saved_split_hashes = checkpoint.get("dataset_split_hashes")
+        if saved_split_hashes is not None:
+            current_hashes = dataset_split_hashes(Path(self.config.data_dir))
+            if current_hashes is not None:
+                for split in ("train", "valid", "test"):
+                    saved = saved_split_hashes.get(split)
+                    current = current_hashes.get(split)
+                    if saved != current:
+                        raise ValueError(
+                            f"Dataset split hash mismatch on {split}: "
+                            f"saved {saved[:16] if saved else 'missing'}... vs "
+                            f"current {current[:16] if current else 'missing'}..."
+                        )
+
     def _is_run_occupied(self) -> bool:
         """True if the run directory already contains a checkpoint."""
         return self.last_path.exists() or self.best_path.exists()
@@ -1073,6 +1088,10 @@ def build_argparser() -> argparse.ArgumentParser:
         "--save-every", type=int, default=10,
         help="Save last checkpoint every N updates",
     )
+    parser.add_argument(
+        "--data-dir", default="data",
+        help="Data directory for tokenizer and encoded splits",
+    )
     return parser
 
 
@@ -1089,6 +1108,7 @@ def main() -> None:
         resume=args.resume,
         val_every=args.val_every,
         save_every=args.save_every,
+        data_dir=args.data_dir,
     )
 
     trainer = Trainer(config, Path(args.run_dir), resume=args.resume)

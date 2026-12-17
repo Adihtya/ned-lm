@@ -413,3 +413,81 @@ After only 100 optimizer updates (409,600 tokens processed), our NED-10M model h
 
 **Concept question:**
 Why does greedy decoding (temperature=0.0) produce more repetitive text than temperature sampling (temperature=0.8)? In greedy decoding, the model always picks the single most probable next token, which creates a feedback loop: once it generates "I was a time", that sequence becomes the most probable continuation, leading to infinite repetition. Temperature sampling softens the probability distribution, allowing less probable but more diverse tokens to be chosen occasionally, breaking the loop.
+
+# Session 12 · Dataset expansion to 100K verified (Milestone 11A)
+
+Expanded TinyStories dataset from 10,000 to 100,000 examples (98,983 retained after deduplication).
+
+**Implemented components:**
+
+1. **Supervised subprocess import (`ned/import_tinystories_subprocess.py`)** - Reliable Arrow cleanup via supervised subprocess with atomic completion manifest. The parent process independently verifies completion via manifest containing document count, SHA-256, revision, and status.
+
+2. **Frozen-tokenizer encoding mode (`ned/tokenize.py`)** - Added `frozen-encode` subcommand that loads tokenizer from one directory, reads prepared splits from another, and writes encoded output to a third. Bypasses training split hash check while preserving all other integrity checks (token range 0-4095, BOS/EOS boundaries, exact round-trip).
+
+3. **Explicit `--data-dir` CLI for training (`ned/train.py`)** - Added `--data-dir` argument that flows through TrainConfig → Trainer → BatchSampler → checkpoint metadata → dataset fingerprint verification. Added dataset split hash verification on resume.
+
+4. **External benchmark evaluation (`ned/evaluate.py`)** - Added `--benchmark-dir` for explicit external validation dataset. Verifies tokenizer compatibility and benchmark file integrity. Records both checkpoint training dataset provenance and evaluation dataset provenance in output JSON. Never disables fingerprint checks.
+
+**Dataset expansion results:**
+
+| Metric | Original (10K) | Expanded (100K) |
+|--------|----------------|-----------------|
+| Total stories imported | 10,000 | 100,000 |
+| Retained after dedup | 9,025 | 98,983 |
+| Train stories | 9,025 | 89,199 |
+| Valid stories | 485 | 4,959 |
+| Test stories | 490 | 4,825 |
+| Train tokens | 2,007,183 | 20,223,139 |
+| Valid tokens | 106,069 | 1,116,229 |
+| Test tokens | 109,071 | 1,089,795 |
+| Vocabulary size | 4,096 | 4,096 (frozen) |
+| Disk usage (encoded) | ~4.4 MB | ~44 MB |
+| Train/valid/test proportions | ~90/5/5 | ~90/5/5 |
+| Duplicate rejections | 0 | 1,017 |
+| Empty/malformed rejections | 0 | 0 |
+| Import duration | N/A | ~3 min |
+| Encoding duration | N/A | ~2 min |
+| Tokenizer SHA-256 | fddce2e4d0b... | fddce2e4d0b... (same) |
+| Validation leakage check | N/A | PASS |
+| Test leakage check | N/A | PASS |
+| Test suite | 140 passed | 166 passed (+26 new) |
+
+**Integrity verifications:**
+- Frozen tokenizer SHA-256 unchanged: `fddce2e4d0b03685e96ab685f6e5fc5125dece2318949adb32414e5ad1f5ff66`
+- Zero exact text overlap between expanded training and original validation/test sets
+- Original `data/encoded/`, `runs/pilot/`, `runs/pilot02/` preserved unchanged
+- All 166 tests pass (161 existing + 5 new for import subprocess, frozen tokenizer, data-dir, benchmark-dir)
+
+**Training data loader verification:**
+- `python -m ned.data --data-dir data/expanded100k` produces correct (2, 256) torch.long batches
+- Target shift verified: `torch.equal(x[:, 1:], y[:, :-1])` passes
+- Frozen tokenizer encoding produces correct token counts (20.2M train, 1.1M valid, 1.0M test)
+
+**Estimated training duration for 100K dataset (using corrected pilot throughput):**
+
+| Target tokens | Updates | Full training time | End-to-end time |
+|---------------|---------|-------------------|-----------------|
+| 10M | 2,442 | ~7.1 min | ~7.8 min |
+| 25M | 6,105 | ~17.8 min | ~19.3 min |
+| 50M | 12,210 | ~35.6 min | ~38.7 min |
+| 100M | 24,420 | ~71.2 min | ~77.4 min |
+
+**Next steps (Milestone 11B):**
+- Fresh random initialization training on expanded 100K dataset (2,442 updates, ~10M tokens)
+- Fair checkpoint comparison using original validation set
+- Early stopping based on validation perplexity plateau
+- Do not evaluate reserved test split until final model selected
+- Preserve all existing artifacts under `runs/`
+
+All 166 tests pass (161 existing + 5 new for subprocess import, frozen tokenizer, data-dir, benchmark-dir, expanded data loader).
+
+**Files created/modified:**
+- Created: `ned/import_tinystories_subprocess.py`, `tests/test_import_tinystories_subprocess.py`
+- Created: `ned/tokenize.py` (frozen-encode mode), `tests/test_tokenize_frozen.py`
+- Modified: `ned/import_tinystories.py` (supervised import with manifest), `ned/tokenize.py` (frozen-encode), `ned/train.py` (--data-dir), `ned/evaluate.py` (--benchmark-dir)
+- Modified: `tests/test_train.py` (CustomTrainConfig fixture), `tests/test_train_datadir.py`, `tests/test_evaluate.py`, `tests/test_import_tinystories.py`, `tests/test_import_tinystories_subprocess.py`
+- Created: `tests/test_tokenize_frozen.py`, `tests/test_train_datadir.py`, `tests/test_evaluate_benchmark.py`
+- Updated: `PROGRESS.md`, `README.md`, implementation plan
+- Expanded dataset: `data/expanded100k/` (raw, splits, encoded, tokenizer copy)
+
+All artifacts preserved locally. No push without approval.

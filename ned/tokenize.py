@@ -151,6 +151,63 @@ def encode(data: Path) -> dict:
     return manifest
 
 
+def encode_frozen(data: Path, tokenizer_dir: Path, splits_dir: Path, output_dir: Path) -> dict:
+    """Encode splits with a frozen tokenizer from a separate directory.
+
+    This mode bypasses the training split hash check while preserving all
+    other integrity checks (token range, BOS/EOS, round-trip).
+
+    Args:
+        data: Base data directory (unused, kept for interface compatibility)
+        tokenizer_dir: Directory containing frozen tokenizer.json and tokenizer.meta.json
+        splits_dir: Directory containing prepared splits (train/valid/test.jsonl + manifest.json)
+        output_dir: Directory for encoded output
+
+    Returns:
+        Encoding manifest with independent corpus hashes
+    """
+    # Load frozen tokenizer
+    tokenizer, info = load_tokenizer(tokenizer_dir)
+    tokenizer_sha256 = info["sha256"]
+    vocab_size = info["vocab_size"]
+
+    # Load splits from separate directory
+    prepared = json.loads((splits_dir / "manifest.json").read_text(encoding="utf-8"))
+    splits = prepared["splits"]
+    manifest_tokenizer_sha256 = prepared.get("tokenizer_sha256")
+
+    # Verify tokenizer SHA-256 matches the frozen tokenizer in the manifest
+    if manifest_tokenizer_sha256 is not None and info["sha256"] != manifest_tokenizer_sha256:
+        raise ValueError(
+            f"Tokenizer SHA-256 mismatch: tokenizer={info['sha256'][:16]}... "
+            f"vs manifest frozen={manifest_tokenizer_sha256[:16]}..."
+        )
+
+    manifest = {
+        "tokenizer_sha256": tokenizer_sha256,
+        "vocab_size": vocab_size,
+        "dtype": "<u2",
+        "splits": {},
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output_dir) as temp:
+        staging = Path(temp)
+        for name in SPLITS:
+            # Verify split file exists and matches manifest
+            source = checked_split(splits_dir, name, splits[name])
+            result = encode_split(tokenizer, source, staging / f"{name}.bin")
+            if result["document_count"] != splits[name]["count"]:
+                raise ValueError(f"{name} document count mismatch")
+            result["source_sha256"] = splits[name]["sha256"]
+            manifest["splits"][name] = result
+        metadata = staging / "manifest.json"
+        metadata.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        for name in SPLITS:
+            (staging / f"{name}.bin").replace(output_dir / f"{name}.bin")
+        metadata.replace(output_dir / metadata.name)
+    return manifest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -159,6 +216,10 @@ def main() -> None:
     fitting.add_argument("--vocab-size", type=int, default=VOCAB_SIZE)
     fitting.add_argument("--splits", type=Path, help="Prepared directory (default DATA_DIR/splits)")
     commands.add_parser("encode", help="Write one token stream per prepared split")
+    frozen_encode = commands.add_parser("frozen-encode", help="Encode splits with frozen tokenizer from separate directory")
+    frozen_encode.add_argument("--tokenizer-dir", type=Path, required=True, help="Directory containing frozen tokenizer.json and tokenizer.meta.json")
+    frozen_encode.add_argument("--splits-dir", type=Path, required=True, help="Directory containing prepared splits (train/valid/test.jsonl + manifest.json)")
+    frozen_encode.add_argument("--output-dir", type=Path, required=True, help="Directory for encoded output")
     commands.add_parser("inspect", help="Show one round trip").add_argument("text")
     args = parser.parse_args()
     data = args.data_dir
@@ -168,6 +229,15 @@ def main() -> None:
             print(json.dumps(info, indent=2))
         elif args.command == "encode":
             manifest = encode(data)
+            for name, split in manifest["splits"].items():
+                print(name, split["document_count"], "documents,", split["token_count"], "tokens")
+        elif args.command == "frozen-encode":
+            manifest = encode_frozen(
+                data=args.data_dir,
+                tokenizer_dir=args.tokenizer_dir,
+                splits_dir=args.splits_dir,
+                output_dir=args.output_dir,
+            )
             for name, split in manifest["splits"].items():
                 print(name, split["document_count"], "documents,", split["token_count"], "tokens")
         else:

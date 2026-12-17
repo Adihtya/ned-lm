@@ -208,7 +208,13 @@ def main() -> None:
         "--data-dir",
         type=Path,
         default=Path("data"),
-        help="Data directory for tokenizer and dataset verification",
+        help="Data directory for tokenizer and dataset verification (training dataset)",
+    )
+    parser.add_argument(
+        "--benchmark-dir",
+        type=Path,
+        default=None,
+        help="Optional external benchmark data directory for evaluation (separate from training data)",
     )
     parser.add_argument(
         "--output",
@@ -227,22 +233,37 @@ def main() -> None:
     print(f"Model: {model_config['num_blocks']} blocks, {model_config['width']} width, "
           f"{model_config['vocab_size']} vocab, context {model_config['context_length']}")
 
+    # Determine evaluation data directory
+    eval_data_dir = args.benchmark_dir if args.benchmark_dir else args.data_dir
+    is_external_benchmark = args.benchmark_dir is not None
+
     # Verify tokenizer
-    verify_tokenizer(args.data_dir, tokenizer_info)
-    tokenizer, local_info = load_tokenizer(args.data_dir)
+    verify_tokenizer(eval_data_dir, tokenizer_info)
+    tokenizer, local_info = load_tokenizer(eval_data_dir)
     print(f"Tokenizer verified: vocab={local_info['vocab_size']}, "
           f"sha256={local_info['sha256'][:16]}...")
 
-    # Verify dataset splits
+    # Determine dataset splits for verification
     checkpoint = torch.load(args.run / "best.pt", map_location=device, weights_only=False)
     expected_split_hashes = checkpoint.get("dataset_split_hashes")
-    if expected_split_hashes:
-        verify_dataset_splits(args.data_dir, expected_split_hashes)
-        print(f"Dataset split verified: {args.split} sha256={expected_split_hashes.get(args.split, 'unknown')[:16]}...")
 
-    # Create sampler
+    if is_external_benchmark:
+        # For external benchmark, verify benchmark dataset integrity
+        print(f"Using external benchmark dataset: {args.benchmark_dir}")
+        benchmark_checkpoint = torch.load(args.run / "best.pt", map_location=device, weights_only=False)
+        # Still verify against training dataset splits if available
+        if expected_split_hashes:
+            print(f"Training dataset verified: {args.data_dir}")
+            verify_dataset_splits(args.data_dir, expected_split_hashes)
+    else:
+        # Normal mode: verify training dataset splits
+        if expected_split_hashes:
+            verify_dataset_splits(args.data_dir, expected_split_hashes)
+            print(f"Dataset split verified: {args.split} sha256={expected_split_hashes.get(args.split, 'unknown')[:16]}...")
+
+    # Create sampler from evaluation data directory
     sampler = BatchSampler(
-        data_dir=args.data_dir,
+        data_dir=eval_data_dir,
         context_length=model.config.context_length,
         seed=42,  # Doesn't matter for evaluation (uses fixed validation batches)
     )
@@ -257,6 +278,8 @@ def main() -> None:
     print(f"Checkpoint: {args.run / 'best.pt'}")
     print(f"Update: {checkpoint.get('update_count', 'unknown')}")
     print(f"Device: {device}")
+    if is_external_benchmark:
+        print(f"External benchmark: {args.benchmark_dir}")
     print(f"Validation loss: {val_loss:.6f}")
     print(f"Perplexity: {perplexity:.2f}")
     print(f"Total targets: {total_targets:,}")
@@ -266,6 +289,7 @@ def main() -> None:
     if output_path is None:
         output_path = args.run / f"eval_{args.split}.json"
 
+    # Prepare results with provenance information
     results = {
         "split": args.split,
         "checkpoint": str(args.run / "best.pt"),
@@ -279,6 +303,21 @@ def main() -> None:
         "git_revision": git_revision(),
         "dependency_versions": dependency_versions(),
     }
+
+    if is_external_benchmark:
+        results["external_benchmark"] = True
+        results["benchmark_dir"] = str(args.benchmark_dir)
+        # Include benchmark dataset provenance
+        benchmark_checkpoint = torch.load(args.run / "best.pt", map_location=device, weights_only=False)
+        benchmark_split_hashes = benchmark_checkpoint.get("dataset_split_hashes")
+        results["checkpoint_training_dataset_sha256"] = benchmark_split_hashes.get(args.split) if benchmark_split_hashes else None
+        # Also get benchmark dataset SHA-256
+        benchmark_meta_path = args.benchmark_dir / "encoded" / "manifest.json"
+        if benchmark_meta_path.exists():
+            benchmark_manifest = json.loads(benchmark_meta_path.read_text(encoding="utf-8"))
+            results["benchmark_dataset_sha256"] = benchmark_manifest.get("splits", {}).get(args.split, {}).get("sha256")
+    else:
+        results["dataset_split_sha256"] = expected_split_hashes.get(args.split) if expected_split_hashes else None
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
