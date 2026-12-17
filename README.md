@@ -401,3 +401,45 @@ See `PROGRESS.md` Session 11 for full outputs. Summary:
 - Temperature sampling more diverse but still grammatically broken
 - Expected for undertrained model (100 updates, 409,600 tokens)
 - Clear evidence of learning: loss dropped from 8.39 → 4.82
+
+## Full Training on Expanded Dataset (Milestone 11B)
+
+Trained NED-10M from fresh random initialization on expanded 100K TinyStories.
+
+**Training command:**
+```bash
+python -m ned.train --device mps --config full --updates 2442 \
+  --run-dir runs/train-100k --data-dir data/expanded100k --val-every 50 --save-every 50
+```
+
+**Results (2442 updates, 10.0M tokens, ~7.8 min on MPS):**
+
+| Metric | Pilot02 (100 updates) | Train-100K (2442 updates) |
+|--------|----------------------|--------------------------|
+| Initial training loss | 8.39 | 8.38 |
+| Final training loss | 4.82 | 3.05 |
+| Initial val loss | 8.38 | 8.37 |
+| Final val loss (expanded) | 4.86 | 2.81 |
+| Final val loss (original) | 4.86 | 2.84 |
+| Perplexity (expanded) | 130 | 16.6 |
+| Perplexity (original) | 130 | 17.2 |
+| Total tokens | 409,600 | 10,002,432 |
+| Wall time | 19 sec | ~7.8 min |
+
+**Generation quality (greedy decoding):**
+
+| Prompt | Pilot02 | Train-100K |
+|--------|---------|------------|
+| "Once upon a time" | Repetitive ("I was a time...") | "Once upon a time, there was a little girl named Lily..." |
+| "The little robot found a key" | Stops after 1 sentence | "The little robot found a key. It was a big, red ball..." |
+| "Peter is a smart robot" | Stops after 1 sentence | "Peter is a smart robot. He likes to play with his toys..." |
+| "My name is" | Repetitive | "My name is Jack. He liked to play with his toys..." |
+
+**Key improvements:**
+- Perplexity: 130 → 17.2 (7.6x improvement)
+- Validation loss: 4.86 → 2.84 (1.7x improvement)
+- Complete sentences with basic narrative structure
+- Better prompt relevance and character consistency
+- Some repetition remains (expected at this scale)
+
+**Checkpoints:** `runs/train-100k/best.pt` (update 2442, val_loss 2.81) preserved.

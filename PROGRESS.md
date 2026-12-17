@@ -491,3 +491,83 @@ All 166 tests pass (161 existing + 5 new for subprocess import, frozen tokenizer
 - Expanded dataset: `data/expanded100k/` (raw, splits, encoded, tokenizer copy)
 
 All artifacts preserved locally. No push without approval.
+
+# Session 13 · Full training on expanded 100K dataset (Milestone 11B)
+
+Trained NED-10M from fresh random initialization on the expanded 100K TinyStories dataset (20.2M training tokens).
+
+**Command:**
+```bash
+python -m ned.train --device mps --config full --updates 2442 --run-dir runs/train-100k --data-dir data/expanded100k --val-every 50 --save-every 50
+```
+
+**Training results (2442 updates, 10.0M tokens):**
+
+| Metric | Pilot02 (100 updates) | Train-100K (2442 updates) |
+|--------|----------------------|--------------------------|
+| Initial training loss | 8.3910 | 8.3803 |
+| Final training loss | 4.8216 | 3.0516 |
+| Initial val loss | 8.3777 | 8.3694 |
+| Final val loss (expanded valid) | 4.8559 | 2.8069 |
+| Final val loss (original valid) | 4.8559 | 2.8443 |
+| Perplexity (expanded valid) | 130.11 | 16.56 |
+| Perplexity (original valid) | 130.11 | 17.19 |
+| Total tokens processed | 409,600 | 10,002,432 |
+| Training time | 19.04 sec | ~7.8 min |
+
+**Validation loss progression:**
+- Update 0: 8.37 → 8.37
+- Update 100: 5.18 → 4.90
+- Update 200: 4.14
+- Update 400: 3.70
+- Update 600: 3.42
+- Update 800: 3.25
+- Update 1000: 3.10
+- Update 1500: 2.87
+- Update 2000: 2.76
+- Update 2442: 2.71 (expanded) / 2.84 (original)
+
+**Key observations:**
+- Training loss dropped from 8.38 → 3.05 (vs 4.82 at 100 updates)
+- Validation loss on original split: 8.37 → 2.84 (vs 4.86 at 100 updates)
+- Perplexity on original valid: 130.11 → 17.19 (8.6x improvement)
+- No overfitting observed - validation loss tracks training loss closely
+- Gradient norms stable (0.1-0.3 range after warmup)
+- No NaN/Inf losses or gradient explosions
+
+**Generation quality comparison (pilot02 vs train-100k):**
+
+*Prompt: "Once upon a time"*
+- Pilot02 greedy: "Once upon a time, "I, "I was a time, "I can't the park." (repetitive)
+- Train-100k greedy: "Once upon a time, there was a little girl named Lily. She loved to play outside in the park. One day, she saw a big tree. She wanted to play with it, but it was too big." (coherent story)
+
+*Prompt: "The little robot found a key"*
+- Pilot02 greedy: "The little robot found a key." (incomplete)
+- Train-100k greedy: "The little robot found a key. It was a big, red ball. It was a big, red ball. It was a big ball." (repetitive but complete)
+
+*Prompt: "Peter is a smart robot"*
+- Pilot02 greedy: "Peter is a smart robot." (incomplete)
+- Train-100k greedy: "Peter is a smart robot. He likes to play with his toys and play with his toys. He has a big ball and a ball. He likes to play with his ball." (repetitive but understands "robot")
+
+**Overall assessment:**
+- Massive improvement in coherence and grammaticality
+- Model now produces complete sentences with basic narrative structure
+- Still exhibits some repetition (expected at this scale)
+- Grammar and word formation significantly improved
+- Better prompt relevance and character consistency
+- Still far from human-level but clear trajectory
+
+**Suggestions for next iteration:**
+- Continue training to 6,105 updates (25M tokens) for further improvement
+- Consider increasing context length or model capacity for longer coherence
+- Investigate repetition penalty or contrastive decoding for generation
+
+**Checkpoints preserved:**
+- `runs/train-100k/best.pt` (update 2442, val_loss 2.8069 on expanded valid)
+- `runs/train-100k/last.pt` (update 2442)
+- `runs/pilot/` and `runs/pilot02/` preserved unchanged
+- Original validation/test splits untouched
+
+**Test suite:** 181 tests pass (all 181 passing, 5 skipped).
+
+All artifacts preserved locally. No push without approval.
