@@ -273,3 +273,73 @@ Performance measurement (`PerformanceMonitor` in `ned.train`):
   validation overhead, checkpoint overhead, optimizer-only timing
 - Records current/driver/recommended/max-observed MPS memory separately
 - Writes structured JSON report to `<run-dir>/performance_report.json`
+
+## Text generation and evaluation (page 15)
+
+After a training run produces `best.pt`, inspect generation quality and
+compute full validation perplexity.
+
+### Generation (`ned.sample`)
+
+```sh
+source .venv/bin/activate
+
+# Greedy decoding (temperature=0.0)
+python -m ned.sample --run runs/pilot02 --prompt "Once upon a time" --temperature 0.0 --device mps
+
+# Temperature sampling (default: temp=0.8, top_k=40, seed=42)
+python -m ned.sample --run runs/pilot02 --prompt "Once upon a time" --device mps
+
+# Custom settings
+python -m ned.sample --run runs/pilot02 --prompt "The robot" \
+    --max-new-tokens 100 --temperature 0.7 --top-k 50 --seed 123 --device cpu
+```
+
+Key features:
+- Loads `best.pt` from `--run` directory
+- Verifies model architecture matches checkpoint
+- Verifies tokenizer fingerprint matches training
+- Runs in `torch.inference_mode()` for efficiency
+- Greedy decoding (--temperature 0.0) or temperature sampling with top-k filtering
+- Explicit random seed for reproducibility
+- EOS termination, context cropping (left-side), PAD/BOS suppression
+- CPU and MPS support
+
+### Full validation evaluation (`ned.evaluate`)
+
+```sh
+source .venv/bin/activate
+
+# Evaluate on validation split (default)
+python -m ned.evaluate --run runs/pilot02 --split valid --device mps
+
+# Evaluate on training split
+python -m ned.evaluate --run runs/pilot02 --split train --device cpu
+
+# Custom output file
+python -m ned.evaluate --run runs/pilot02 --split valid --output eval_results.json
+```
+
+Key features:
+- Loads `best.pt` from `--run` directory
+- Verifies model architecture, tokenizer fingerprint, dataset split hashes
+- Computes token-weighted NLL over entire split using non-overlapping windows
+- Includes final short tail (every eligible next-token target counted exactly once)
+- Reports mean loss, perplexity (exp(mean_loss)), total targets evaluated
+- Records device, checkpoint info, git revision, dependency versions
+- Saves JSON metrics locally
+
+### Pilot02 generation and evaluation results
+
+**Validation evaluation (pilot02/best.pt, MPS):**
+- Validation loss: 4.868354
+- Perplexity: 130.11
+- Total targets: 106,068 (every eligible next-token in valid split)
+- Results saved to: runs/pilot02/eval_valid.json
+
+**Generation experiment (10 prompts, temp=0.8 vs greedy):**
+See `PROGRESS.md` Session 11 for full outputs. Summary:
+- Greedy decoding produces repetitive loops ("I was a time", "a little girl was a small")
+- Temperature sampling more diverse but still grammatically broken
+- Expected for undertrained model (100 updates, 409,600 tokens)
+- Clear evidence of learning: loss dropped from 8.39 → 4.82

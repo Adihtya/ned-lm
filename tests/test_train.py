@@ -46,6 +46,31 @@ from ned.train import (
 
 
 @pytest.fixture
+def tiny_config_260():
+    """Custom NEDConfig matching the test fixture tokenizer (vocab=260)."""
+    from ned.config import NEDConfig
+    return NEDConfig(
+        vocab_size=260,
+        context_length=16,
+        width=32,
+        num_heads=4,
+        ffn_width=128,
+        num_blocks=2,
+        dropout=0.1,
+    )
+
+
+@pytest.fixture
+def CustomTrainConfig(tiny_config_260):
+    """TrainConfig subclass that uses the custom tiny config with vocab=260."""
+    class _CustomTrainConfig(TrainConfig):
+        @property
+        def model_config(self):
+            return tiny_config_260
+    return _CustomTrainConfig
+
+
+@pytest.fixture
 def tmp_data_dir(tmp_path):
     """Create a minimal synthetic data directory for BatchSampler + Trainer.
 
@@ -58,6 +83,7 @@ def tmp_data_dir(tmp_path):
     encoded.mkdir()
 
     # ---- Tokenizer ----
+    # Use vocab_size=260 (minimum for byte-level BPE + 4 special tokens)
     tokenizer = train_tokenizer(["Tiny story for testing."], vocab_size=260)
     tokenizer.save(str(data_dir / "tokenizer.json"))
     meta = {
@@ -71,11 +97,12 @@ def tmp_data_dir(tmp_path):
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
     )
 
-    # ---- Encoded streams (tiny vocab, enough tokens for context_length=16) ----
+    # ---- Encoded streams (vocab 260, enough tokens for context_length=16) ----
     rng = np.random.default_rng(7)
     splits = {}
     for name in ("train", "valid", "test"):
-        tokens = rng.integers(4, 64, size=500).astype("<u2")  # avoid special IDs 0-3
+        # Token IDs must be in range [4, 259] to avoid special IDs 0-3
+        tokens = rng.integers(4, 260, size=500).astype("<u2")
         path = encoded / f"{name}.bin"
         tokens.tofile(path)
         splits[name] = {
@@ -212,9 +239,9 @@ def test_lr_scheduler_step_sets_optimizer_lr():
 # ---------------------------------------------------------------------------
 
 
-def test_trainer_initialization(tmp_data_dir):
+def test_trainer_initialization(tmp_data_dir, CustomTrainConfig):
     """Trainer builds model, optimizer, scheduler, and sampler."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=10,
@@ -229,9 +256,9 @@ def test_trainer_initialization(tmp_data_dir):
     assert trainer.best_val_loss == float("inf")
 
 
-def test_trainer_single_update(tmp_data_dir):
+def test_trainer_single_update(tmp_data_dir, CustomTrainConfig):
     """One optimizer update runs and produces finite loss."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -246,7 +273,7 @@ def test_trainer_single_update(tmp_data_dir):
     assert (trainer.run_dir / "metrics.jsonl").exists()
 
 
-def test_ten_uninterrupted_vs_resume(tmp_data_dir):
+def test_ten_uninterrupted_vs_resume(tmp_data_dir, CustomTrainConfig):
     """10 uninterrupted updates == 5 updates + restore + 5 updates.
 
     Final parameters, optimizer states, learning rates and losses match.
@@ -262,7 +289,7 @@ def test_ten_uninterrupted_vs_resume(tmp_data_dir):
 
     # ---- Run A: 10 uninterrupted updates ----
     run_a = Path(tempfile.mkdtemp())
-    config_a = TrainConfig(**base_config, run_dir=str(run_a))
+    config_a = CustomTrainConfig(**base_config, run_dir=str(run_a))
     trainer_a = Trainer(config_a, run_a)
     trainer_a.train()
     params_a = {n: p.detach().clone() for n, p in trainer_a.model.named_parameters()}
@@ -276,13 +303,13 @@ def test_ten_uninterrupted_vs_resume(tmp_data_dir):
 
     # ---- Run B: 5 updates, save, restore, 5 more ----
     run_b = Path(tempfile.mkdtemp())
-    config_b = TrainConfig(**{k: v for k, v in base_config.items() if k != "max_updates"}, max_updates=5, run_dir=str(run_b))
+    config_b = CustomTrainConfig(**{k: v for k, v in base_config.items() if k != "max_updates"}, max_updates=5, run_dir=str(run_b))
     trainer_b = Trainer(config_b, run_b)
     trainer_b.train()  # 5 updates
     trainer_b.save_last()  # explicit last checkpoint at update 5
 
     # Resume for 5 more updates (total 10)
-    config_c = TrainConfig(**{k: v for k, v in base_config.items() if k != "max_updates"}, max_updates=10, run_dir=str(run_b), resume=True)
+    config_c = CustomTrainConfig(**{k: v for k, v in base_config.items() if k != "max_updates"}, max_updates=10, run_dir=str(run_b), resume=True)
     trainer_c = Trainer(config_c, run_b, resume=True)
     assert trainer_c.update_count == 5
     trainer_c.train()  # updates 6-10
@@ -319,7 +346,7 @@ def test_ten_uninterrupted_vs_resume(tmp_data_dir):
     assert train_losses_a == pytest.approx(train_losses_c, rel=1e-2, abs=1e-3), "losses differ"
 
 
-def test_gradient_accumulation_equivalence(tmp_data_dir):
+def test_gradient_accumulation_equivalence(tmp_data_dir, CustomTrainConfig):
     """Gradient accumulation over N microbatches equals a single larger batch.
 
     We verify by comparing gradients: accumulation of 2 microbatches with
@@ -327,7 +354,7 @@ def test_gradient_accumulation_equivalence(tmp_data_dir):
     concatenated data (approximately, given different RNG draws).
     More directly: verify that zero_grad + 2 backward(loss/2) steps accumulate.
     """
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -358,9 +385,9 @@ def test_gradient_accumulation_equivalence(tmp_data_dir):
         assert torch.isfinite(grad).all(), f"non-finite grad for {name}"
 
 
-def test_gradient_accumulation_scales_loss(tmp_data_dir):
+def test_gradient_accumulation_scales_loss(tmp_data_dir, CustomTrainConfig):
     """Each microbatch loss is scaled by 1/accumulation_steps before backward."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -380,9 +407,9 @@ def test_gradient_accumulation_scales_loss(tmp_data_dir):
 # ---------------------------------------------------------------------------
 
 
-def test_checkpoint_save_and_load(tmp_data_dir):
+def test_checkpoint_save_and_load(tmp_data_dir, CustomTrainConfig):
     """A checkpoint saves and restores model, optimizer, LR, RNG, and update count."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=3,
@@ -413,9 +440,9 @@ def test_checkpoint_save_and_load(tmp_data_dir):
     assert "best_val_loss" in checkpoint
 
 
-def test_best_and_last_checkpoint(tmp_data_dir):
+def test_best_and_last_checkpoint(tmp_data_dir, CustomTrainConfig):
     """best.pt is saved when validation loss improves; last.pt always saved."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=60,
@@ -441,9 +468,9 @@ def test_best_and_last_checkpoint(tmp_data_dir):
     assert trainer.best_val_loss == 0.3
 
 
-def test_checkpoint_resume_restores_state(tmp_data_dir):
+def test_checkpoint_resume_restores_state(tmp_data_dir, CustomTrainConfig):
     """Resuming restores update count, LR schedule, and RNG state."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=5,
@@ -459,7 +486,7 @@ def test_checkpoint_resume_restores_state(tmp_data_dir):
     lr_before_resume = trainer.lr_scheduler.get_lr(4)
 
     # Resume with max_updates=10
-    config2 = TrainConfig(
+    config2 = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=10,
@@ -476,9 +503,9 @@ def test_checkpoint_resume_restores_state(tmp_data_dir):
     assert trainer2.update_count == 10
 
 
-def test_corrupted_checkpoint_rejected(tmp_data_dir):
+def test_corrupted_checkpoint_rejected(tmp_data_dir, CustomTrainConfig):
     """A corrupted checkpoint file raises an error on load."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -498,9 +525,9 @@ def test_corrupted_checkpoint_rejected(tmp_data_dir):
         Trainer(config, run_dir, resume=True)
 
 
-def test_incompatible_config_rejected(tmp_data_dir):
+def test_incompatible_config_rejected(tmp_data_dir, CustomTrainConfig):
     """A checkpoint with a different model config is rejected."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -527,9 +554,9 @@ def test_incompatible_config_rejected(tmp_data_dir):
         Trainer(config_full, run_dir, resume=True)
 
 
-def test_run_overwrite_protection(tmp_data_dir):
+def test_run_overwrite_protection(tmp_data_dir, CustomTrainConfig):
     """Starting a new run on an occupied directory raises an error."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -555,9 +582,9 @@ def test_run_overwrite_protection(tmp_data_dir):
         Trainer(config2, run_dir)
 
 
-def test_resume_allows_overwrite(tmp_data_dir):
+def test_resume_allows_overwrite(tmp_data_dir, CustomTrainConfig):
     """--resume allows continuing on an occupied directory."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=3,
@@ -570,7 +597,7 @@ def test_resume_allows_overwrite(tmp_data_dir):
     trainer.train()  # 3 updates
 
     # Resume on the same directory
-    config2 = TrainConfig(
+    config2 = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=6,
@@ -585,9 +612,9 @@ def test_resume_allows_overwrite(tmp_data_dir):
     assert trainer2.update_count == 6
 
 
-def test_nonfinite_loss_detection(tmp_data_dir):
+def test_nonfinite_loss_detection(tmp_data_dir, CustomTrainConfig):
     """A nonfinite loss raises FloatingPointError."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -608,9 +635,9 @@ def test_nonfinite_loss_detection(tmp_data_dir):
         trainer.train()
 
 
-def test_metrics_jsonl_written(tmp_data_dir):
+def test_metrics_jsonl_written(tmp_data_dir, CustomTrainConfig):
     """Training writes JSONL metrics with expected fields."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=3,
@@ -651,9 +678,9 @@ def test_atomic_save_uses_temp_file(tmp_path):
     assert len(tmp_files) == 0
 
 
-def test_checkpoint_contains_rng_states(tmp_data_dir):
+def test_checkpoint_contains_rng_states(tmp_data_dir, CustomTrainConfig):
     """Checkpoint captures Python, NumPy, PyTorch, and (if available) MPS RNG."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,
@@ -673,9 +700,9 @@ def test_checkpoint_contains_rng_states(tmp_data_dir):
     assert "torch" in rng
 
 
-def test_lr_schedule_state_in_checkpoint(tmp_data_dir):
+def test_lr_schedule_state_in_checkpoint(tmp_data_dir, CustomTrainConfig):
     """Checkpoint stores and restores the LR scheduler state."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=3,
@@ -740,13 +767,13 @@ def test_full_model_variant_needs_real_data():
 # ---------------------------------------------------------------------------
 
 
-def test_timing_window_includes_forward_and_backward(tmp_data_dir):
+def test_timing_window_includes_forward_and_backward(tmp_data_dir, CustomTrainConfig):
     """The recorded update time covers the full cycle, not just optimizer.step().
 
     A full update must take strictly longer than the optimizer step alone,
     because it includes data loading, forward, backward, clipping, etc.
     """
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=2,
@@ -786,7 +813,7 @@ def test_timing_window_includes_forward_and_backward(tmp_data_dir):
     assert report["full_training_tokens_per_second"] > 0
 
 
-def test_lr_schedule_consistent_when_interrupted(tmp_data_dir):
+def test_lr_schedule_consistent_when_interrupted(tmp_data_dir, CustomTrainConfig):
     """A 10-update schedule interrupted after 5 matches an uninterrupted 10-update run.
 
     The learning rate at each update must be identical in both runs because
@@ -804,7 +831,7 @@ def test_lr_schedule_consistent_when_interrupted(tmp_data_dir):
     # Run A: uninterrupted 10 updates
     run_a = Path(tempfile.mkdtemp())
     trainer_a = Trainer(
-        TrainConfig(**base_kwargs, max_updates=10, run_dir=str(run_a)),
+        CustomTrainConfig(**base_kwargs, max_updates=10, run_dir=str(run_a)),
         run_a,
     )
     trainer_a.train()
@@ -819,7 +846,7 @@ def test_lr_schedule_consistent_when_interrupted(tmp_data_dir):
     # Run B: 5 updates, then stop
     run_b = Path(tempfile.mkdtemp())
     trainer_b = Trainer(
-        TrainConfig(**base_kwargs, max_updates=10, stop_after=5, run_dir=str(run_b)),
+        CustomTrainConfig(**base_kwargs, max_updates=10, stop_after=5, run_dir=str(run_b)),
         run_b,
     )
     trainer_b.train()
@@ -837,7 +864,7 @@ def test_lr_schedule_consistent_when_interrupted(tmp_data_dir):
 
     # Run C: resume Run B for 5 more updates (total 10)
     trainer_c = Trainer(
-        TrainConfig(**base_kwargs, max_updates=10, run_dir=str(run_b), resume=True),
+        CustomTrainConfig(**base_kwargs, max_updates=10, run_dir=str(run_b), resume=True),
         run_b,
         resume=True,
     )
@@ -869,9 +896,9 @@ def test_lr_schedule_consistent_when_interrupted(tmp_data_dir):
         assert lr_a == pytest.approx(lr_bc, rel=1e-9), f"LR mismatch at update {i}: {lr_a} vs {lr_bc}"
 
 
-def test_fixed_validation_batches_are_deterministic(tmp_data_dir):
+def test_fixed_validation_batches_are_deterministic(tmp_data_dir, CustomTrainConfig):
     """The same validation windows are used at every evaluation."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=2,
@@ -901,9 +928,9 @@ def test_fixed_validation_batches_are_deterministic(tmp_data_dir):
     assert len(trainer.val_batches) > 1, "Expected multiple validation batches"
 
 
-def test_save_every_respected(tmp_data_dir):
+def test_save_every_respected(tmp_data_dir, CustomTrainConfig):
     """Checkpoints are saved every save_every updates, not every update."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=25,
@@ -924,9 +951,9 @@ def test_save_every_respected(tmp_data_dir):
     assert trainer.update_count == 25
 
 
-def test_validation_loss_is_token_weighted(tmp_data_dir):
+def test_validation_loss_is_token_weighted(tmp_data_dir, CustomTrainConfig):
     """Validation loss uses token-weighted average across fixed batches."""
-    config = TrainConfig(
+    config = CustomTrainConfig(
         model_variant="tiny",
         data_dir=str(tmp_data_dir),
         max_updates=1,

@@ -333,3 +333,83 @@ Original runs/pilot/ preserved unchanged.
 
 Next milestone: page 15 (text generation and evaluation). Do not begin the
 2442-step full training run without explicit approval.
+
+# Session 11 · Text generation and evaluation verified (page 15 / Milestone 10)
+
+Implemented `ned/sample.py` (text generation with greedy, temperature, and top-k
+sampling) and `ned/evaluate.py` (full validation evaluation with token-weighted
+perplexity), plus `tests/test_sample.py` (13 tests) and `tests/test_evaluate.py`
+(9 tests).
+
+Components:
+- `ned.sample`: Loads trusted local best.pt, verifies architecture and tokenizer
+  compatibility, runs in `torch.inference_mode()`. Implements greedy decoding
+  (temperature=0.0), temperature sampling with top-k filtering, explicit random
+  seed, EOS termination, context cropping (left-side), position rebuilding,
+  PAD/BOS suppression. CLI: `--run`, `--prompt`, `--max-new-tokens`, `--temperature`,
+  `--top-k`, `--seed`, `--device`.
+- `ned.evaluate`: Loads checkpoint, verifies fingerprints, computes token-weighted
+  NLL over entire validation split using non-overlapping windows including final
+  short tail. Reports mean loss, perplexity, total targets, device, checkpoint info.
+  CLI: `--run`, `--split`, `--device`, `--output`.
+
+All commands exited 0 in the activated environment.
+- `python -m pytest -q tests/test_sample.py` passed 13 tests.
+- `python -m pytest -q tests/test_evaluate.py` passed 9 tests.
+- `python -m pytest -q` passed all 162 tests (140 existing + 22 new), 0 failures.
+
+Generation experiment (pilot02/best.pt, 10 prompts, MPS, max_new_tokens=80,
+temperature=0.8, top_k=40, seed=42):
+
+**Greedy decoding (temperature=0.0):**
+1. "Once upon a time, \"I, \"I was a time, \"I can't the park."
+2. "The little robot found a key."
+3. "A boy went to the forest."
+4. "One day, a little girl was a time, \"I was a time, \"I was a time..." (repetitive)
+5. "The cat was sitting and said, \"I was a time..." (repetitive)
+6. "Peter is a smart robot."
+7. "The moon was shining was a time, \"I was a time..." (repetitive)
+8. "A small bird wanted to fly."
+9. "There was a magical box."
+10. "The dog and the little boy was a time, \"I was a time..." (repetitive)
+
+**Temperature sampling (temperature=0.8, top_k=40):**
+1. "Once upon a time you! She took a beautiful's a big." "'s not plays, but a little girl was a small..."
+2. "The little robot found a key. They went to the garden and a big." "The lot of not a time, there was a special..."
+3. "A boy went to the forest. They be time, the big dog. He was so a big. The park, but a little girl was a small..."
+4. "One day, a little girl had a little girl was the big dog. He was so a big. The park, but a little girl was a small..."
+5. "The cat was sitting. They had a time, the dog. He was so They were. The park, but a little girl was a small..."
+6. "Peter is a smart robot. They went to the garden and a big." "The lot of not a time, there was a special..."
+7. "The moon was shining little! She took the garden and a big." "'s so exciteds, but a little girl was a small..."
+8. "A small bird wanted to fly. They be time, the big dog. He was so he said. The park, but a little girl was a small..."
+9. "There was a magical box. They were very of the big dog. He was so a big. The park, but a little girl was a small..."
+10. "The dog and the little boy. They be time, the big dog. He was so a big. The park." "The dog was fun, the little girl was a big..."
+
+Full validation evaluation (pilot02/best.pt, MPS):
+- Validation loss: 4.868354
+- Perplexity: 130.11
+- Total targets: 106,068 (every eligible next-token in valid split)
+- Device: mps
+- Checkpoint: runs/pilot02/best.pt (update 100)
+- Tokenizer SHA-256: fddce2e4d0b03685e96ab685f6e5fc5125dece2318949adb32414e5ad1f5ff66
+- Dataset valid SHA-256: 5b0041aadd5b17221587adfc60effe61ccdb4929281a8b0f919b9cf7157df88c
+- Results saved to: runs/pilot02/eval_valid.json
+
+Observed limitations (after only 409,600 training targets = 100 updates):
+- Strong repetition loops in greedy decoding (common in undertrained models)
+- Frequent "I was a time" / "a little girl was a small" / "big dog" / "Lily" patterns
+- Grammatically broken phrases, incoherent narratives
+- Some prompts yield only 1-2 sentence completions before EOS
+- Model has learned basic token statistics and some word associations but lacks syntactic structure
+
+Suggestions for next training experiment:
+- Continue training to 2,442 updates (~10M tokens) as estimated from pilot throughput
+- Monitor validation perplexity for continued improvement
+- Consider increasing training data (currently ~2M tokens = ~5 epochs at 10M tokens)
+- The pilot shows consistent learning signal (loss 8.39 → 4.82) without overfitting
+
+**Beginner-friendly explanation:**
+After only 100 optimizer updates (409,600 tokens processed), our NED-10M model has learned that stories contain words like "little", "girl", "dog", "big", "time", "happy", and "park" — but it hasn't learned how to arrange them into coherent sentences. Greedy decoding gets stuck in repetitive loops because the model assigns high probability to a few common phrases. Temperature sampling introduces variety but the output remains grammatically broken. This is normal for an undertrained model; with more training (10M tokens = ~2,442 updates), we expect the model to learn syntax, story structure, and prompt relevance.
+
+**Concept question:**
+Why does greedy decoding (temperature=0.0) produce more repetitive text than temperature sampling (temperature=0.8)? In greedy decoding, the model always picks the single most probable next token, which creates a feedback loop: once it generates "I was a time", that sequence becomes the most probable continuation, leading to infinite repetition. Temperature sampling softens the probability distribution, allowing less probable but more diverse tokens to be chosen occasionally, breaking the loop.
