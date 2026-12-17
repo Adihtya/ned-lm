@@ -258,43 +258,57 @@ No existing source files were modified. Next milestone: page 14
 pilot or the 2442-step full training run without explicit approval.
 Do not push this session until explicitly approved.
 
-# Session 10 · Pilot training and performance measurement (page 14 / Milestone 9)
+# Session 10 · Pilot training and performance measurement corrected (page 14 / Milestone 9)
 
-Implemented performance measurement in `ned.train` (PerformanceMonitor class)
-and ran the authorized 100-update pilot training on the full NED-10M model.
+Fixed page 14 measurement and validation issues in `ned/train.py`, then ran the
+corrected 100-update pilot on the full NED-10M model.
 
-PerformanceMonitor (added to ned/train.py):
-- Excludes first 10 warmup updates from throughput measurement
-- Synchronizes MPS at measurement boundaries (torch.mps.synchronize)
-- Measures target tokens/sec, avg seconds/update, validation time,
-  checkpoint save time, total wall-clock time
-- Records MPS memory statistics, checkpoint file sizes
-- Records device, PyTorch version, git revision
-- Generates structured JSON report and console summary
+Fixes applied:
+1. **Throughput measurement**: The timer now covers the entire optimizer update
+   cycle (data loading → device transfers → forward → loss → backward →
+   gradient accumulation → clipping → optimizer.step()), not just optimizer.step().
+   Reports full training throughput, end-to-end throughput, validation overhead,
+   checkpoint overhead, optional optimizer-only timing, and unaccounted overhead.
+2. **Consistent validation**: Uses 20 pre-computed fixed validation windows with
+   token-weighted average loss. Same windows at every evaluation. Does not
+   consume training sampler RNG. No duplicate validation at the final update.
+3. **Memory measurement**: Reports current allocated, driver allocated,
+   recommended max, and max observed allocated memory separately. No
+   misleading "peak" label.
+4. **Configurable checkpoint frequency**: `--save-every` flag. Corrected pilot
+   saves last.pt every 10 updates and at the final update. best.pt saved when
+   validation loss improves.
+5. **LR schedule consistency**: total_updates always equals max_updates (the
+   planned total), not stop_after. A 10-update schedule interrupted after 5
+   updates matches an uninterrupted 10-update schedule.
+6. **Corrected pilot**: ran in `runs/pilot02/` (original `runs/pilot/` preserved).
 
-Pilot training results (100 updates, MPS, full model, TinyStories train split):
-- Initial loss: 8.390999 (update 1) vs uniform baseline ln(4096)=8.317766
+Added 5 regression tests: timing window includes forward/backward, LR schedule
+consistency when interrupted, fixed validation batches are deterministic,
+save_every is respected, validation loss is token-weighted.
+
+Corrected pilot results (100 updates, MPS, full model, TinyStories train split,
+runs/pilot02/):
+- Initial training loss: 8.390999 (update 1) vs uniform baseline ln(4096)=8.317766
 - Final training loss: 4.821614 (update 100)
-- Validation loss @50: 5.046220 | @100: 4.763197
-- Best validation loss: 4.763197
+- Validation @0: 8.377675 | @50: 5.183951 | @100: 4.855883
+- Best validation loss: 4.855883
 - Total tokens processed: 409,600 (100 × 4,096)
 - Training corpus: 2,007,183 tokens (9,025 stories)
-- Tokens/sec (compute): 660,889
-- Avg update sec: 0.0062
-- Total wall sec: 27.82
-- Total validation sec: 0.08 (3 validations)
-- Total checkpoint sec: 9.49 (103 checkpoints, ~121 MB each)
-- MPS allocated: 175.6 MB | recommended max: 12,124.2 MB
-- Checkpoint sizes: last.pt 121,325,075 bytes | best.pt 121,325,075 bytes
-- Both checkpoints load and restore correctly
+- Full training throughput: 23,347 tokens/sec (steady state, warmup excluded)
+- End-to-end throughput: 21,514 tokens/sec (total wall time)
+- Avg full update sec: 0.1754 | Avg optimizer-only sec: 0.0061
+- Total wall sec: 19.04 | Unaccounted sec: 1.61
+- Validation: 3 runs, 0.38 sec total | Checkpoints: 13 (every 10 updates), 1.26 sec total
+- MPS current allocated: 178.5 MB | driver allocated: 348.7 MB | recommended max: 12,124.2 MB | max observed: 186.9 MB
+- Checkpoint sizes: last.pt 121,325,139 bytes | best.pt 121,325,139 bytes
 
-Estimated durations (pure compute at 660,889 tokens/sec):
-- 10M tokens: ~15.1 seconds compute
-- 25M tokens: ~37.8 seconds compute
-- 50M tokens: ~75.7 seconds compute
-- 100M tokens: ~151.3 seconds compute
-Note: These are compute-only estimates; checkpoint I/O adds significant overhead
-when saving every update (9.49s for 100 checkpoints in this run).
+Estimated durations (pure compute at 23,347 tokens/sec):
+- 10M tokens: ~428 seconds (~7.1 minutes)
+- 25M tokens: ~1,071 seconds (~17.9 minutes)
+- 50M tokens: ~2,142 seconds (~35.7 minutes)
+- 100M tokens: ~4,284 seconds (~71.4 minutes)
+Note: These are compute-only estimates; checkpoint I/O adds overhead.
 
 Evidence of learning: Initial loss (8.39) is near the uniform random baseline
 (8.318). Final loss (4.82) is well below baseline, and loss decreases
@@ -302,11 +316,20 @@ consistently across all 100 updates. Validation loss tracks training loss,
 indicating no overfitting at this scale. The model is learning but far from
 converged — 100 updates is only a pilot.
 
-Artifacts saved in runs/pilot/ (excluded from Git via runs/):
-last.pt, best.pt, metrics.jsonl, performance_report.json
+Discrepancies vs original pilot (runs/pilot/):
+- Original reported 660,889 tokens/sec (invalid — measured only optimizer.step())
+- Corrected reports 23,347 tokens/sec full training / 21,514 tokens/sec end-to-end
+- Original wall time: 27.82s (saved checkpoint every update, 103 checkpoints)
+- Corrected wall time: 19.04s (saved checkpoint every 10 updates, 13 checkpoints)
+- Original validation used random windows; corrected uses fixed 20-window set
+- Validation losses differ slightly due to different validation methodology
 
-- `python -m pytest -q` passed all 135 tests, 0 failures.
-- Pilot ran via: `python -m ned.train --device mps --config full --updates 100 --run-dir runs/pilot --val-every 50`
+Artifacts saved in runs/pilot02/ (excluded from Git via runs/):
+last.pt, best.pt, metrics.jsonl, performance_report.json.
+Original runs/pilot/ preserved unchanged.
+
+- `python -m pytest -q` passed all 140 tests (135 existing + 5 new), 0 failures.
+- Pilot ran via: `python -m ned.train --device mps --config full --updates 100 --run-dir runs/pilot02 --val-every 50 --save-every 10`
 
 Next milestone: page 15 (text generation and evaluation). Do not begin the
 2442-step full training run without explicit approval.

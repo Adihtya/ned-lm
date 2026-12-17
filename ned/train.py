@@ -79,6 +79,9 @@ class TrainConfig:
     # Validation / logging
     val_every: int = 50
 
+    # Checkpointing
+    save_every: int = 10
+
     # Data
     data_dir: str = "data"
 
@@ -362,16 +365,44 @@ class PerformanceMonitor:
     that GPU/MPS warm-up and initial allocation overhead do not skew the
     numbers. Device synchronization is performed at measurement boundaries
     so that asynchronous MPS/CUDA kernels are accounted for.
+
+    Timing categories:
+
+    * ``full_update_seconds``: entire optimizer update, from before the
+      first microbatch is loaded through ``optimizer.step()`` completion.
+      Includes data loading, device transfers, forward, loss, backward,
+      gradient accumulation, clipping, and the optimizer update.
+    * ``optimizer_only_seconds``: just the ``optimizer.step()`` call.
+    * ``validation_seconds``: time spent in validation (excluded from
+      training throughput).
+    * ``checkpoint_seconds``: time spent writing checkpoints (excluded
+      from training throughput).
+    * ``wall_seconds``: total end-to-end wall-clock time for the run.
+
+    Throughput metrics:
+
+    * ``full_training_tokens_per_second``: tokens / full_update_seconds
+      (steady state, warmup excluded).
+    * ``end_to_end_tokens_per_second``: tokens / wall_seconds.
     """
 
     def __init__(self, device: torch.device, warmup_updates: int = 10) -> None:
         self.device = device
         self.warmup_updates = warmup_updates
-        self.update_times: list[tuple[int, float, int]] = []  # (update, seconds, tokens)
+
+        # Full update timing: (update_number, seconds, tokens)
+        self.update_times: list[tuple[int, float, int]] = []
+        # Optimizer-only timing: (update_number, seconds)
+        self.optimizer_only_times: list[tuple[int, float]] = []
+        # Validation timing: list of seconds
         self.validation_times: list[float] = []
-        self.checkpoint_times: list[tuple[float, str, int]] = []  # (seconds, path, size_bytes)
+        # Checkpoint timing: (seconds, path_str, size_bytes)
+        self.checkpoint_times: list[tuple[float, str, int]] = []
+        # Wall clock
         self.total_start: float | None = None
         self.total_end: float | None = None
+        # Max observed allocated memory (MPS only)
+        self.max_allocated_mb: float = 0.0
 
     # -- training timing ----------------------------------------------------
     def start_training(self) -> None:
@@ -380,10 +411,31 @@ class PerformanceMonitor:
     def end_training(self) -> None:
         self.total_end = time.perf_counter()
 
-    def record_update(self, update: int, seconds: float, tokens: int) -> None:
-        """Record one optimizer update's timing (excludes warmup updates)."""
+    def record_update(
+        self,
+        update: int,
+        full_update_seconds: float,
+        tokens: int,
+        optimizer_only_seconds: float | None = None,
+    ) -> None:
+        """Record one optimizer update's timing (excludes warmup updates).
+
+        ``full_update_seconds`` covers the entire update cycle from before
+        the first microbatch is loaded through ``optimizer.step()``.
+        """
         if update > self.warmup_updates:
-            self.update_times.append((update, seconds, tokens))
+            self.update_times.append((update, full_update_seconds, tokens))
+            if optimizer_only_seconds is not None:
+                self.optimizer_only_times.append((update, optimizer_only_seconds))
+
+    def observe_memory(self) -> None:
+        """Record the current MPS allocated memory as a peak candidate."""
+        if self.device.type == "mps" and torch.backends.mps.is_available():
+            try:
+                mb = torch.mps.current_allocated_memory() / (1024 * 1024)
+                self.max_allocated_mb = max(self.max_allocated_mb, mb)
+            except Exception:
+                pass
 
     # -- validation timing --------------------------------------------------
     def record_validation(self, seconds: float) -> None:
@@ -398,34 +450,45 @@ class PerformanceMonitor:
     def measured_tokens(self) -> int:
         return sum(tokens for _, _, tokens in self.update_times)
 
-    def measured_update_seconds(self) -> float:
+    def measured_full_update_seconds(self) -> float:
         return sum(seconds for _, seconds, _ in self.update_times)
 
-    def tokens_per_second(self) -> float:
-        total_time = self.measured_update_seconds()
+    def measured_optimizer_only_seconds(self) -> float:
+        return sum(seconds for _, seconds in self.optimizer_only_times)
+
+    def full_training_tokens_per_second(self) -> float:
+        """Steady-state throughput: tokens / full update time (warmup excluded)."""
+        total_time = self.measured_full_update_seconds()
         if total_time <= 0:
             return 0.0
         return self.measured_tokens() / total_time
 
-    def avg_update_seconds(self) -> float:
-        times = [seconds for _, seconds, _ in self.update_times]
-        if not times:
+    def end_to_end_tokens_per_second(self) -> float:
+        """End-to-end throughput: tokens / total wall-clock time."""
+        wall = self.total_wall_seconds()
+        if wall <= 0:
             return 0.0
-        return sum(times) / len(times)
+        # Count all tokens processed, including warmup updates.
+        n_updates = len(self.update_times) + self.warmup_updates
+        return n_updates * self.update_times[0][2] / wall if self.update_times else 0.0
+
+    def avg_full_update_seconds(self) -> float:
+        times = [seconds for _, seconds, _ in self.update_times]
+        return sum(times) / len(times) if times else 0.0
+
+    def avg_optimizer_only_seconds(self) -> float:
+        times = [seconds for _, seconds in self.optimizer_only_times]
+        return sum(times) / len(times) if times else 0.0
 
     def avg_validation_seconds(self) -> float:
-        if not self.validation_times:
-            return 0.0
-        return sum(self.validation_times) / len(self.validation_times)
+        return sum(self.validation_times) / len(self.validation_times) if self.validation_times else 0.0
 
     def total_validation_seconds(self) -> float:
         return sum(self.validation_times)
 
     def avg_checkpoint_seconds(self) -> float:
         times = [seconds for seconds, _, _ in self.checkpoint_times]
-        if not times:
-            return 0.0
-        return sum(times) / len(times)
+        return sum(times) / len(times) if times else 0.0
 
     def total_checkpoint_seconds(self) -> float:
         return sum(seconds for seconds, _, _ in self.checkpoint_times)
@@ -435,17 +498,34 @@ class PerformanceMonitor:
             return 0.0
         return self.total_end - self.total_start
 
+    def unaccounted_seconds(self) -> float:
+        """Time not explained by full updates, validation, or checkpoints."""
+        wall = self.total_wall_seconds()
+        accounted = (
+            self.measured_full_update_seconds()
+            + self.total_validation_seconds()
+            + self.total_checkpoint_seconds()
+        )
+        return max(0.0, wall - accounted)
+
     def checkpoint_sizes(self) -> dict[str, int]:
         return {path: size for _, path, size in self.checkpoint_times}
 
     def mps_memory_stats(self) -> dict[str, Any]:
-        """Return MPS memory statistics if on an MPS device."""
+        """Return MPS memory statistics.
+
+        None of these are labeled as "peak" unless the API explicitly
+        supports peak tracking. ``max_observed_allocated_mb`` is the
+        maximum value observed via periodic sampling during training.
+        """
         if self.device.type != "mps" or not torch.backends.mps.is_available():
             return {}
         try:
             return {
                 "current_allocated_mb": torch.mps.current_allocated_memory() / (1024 * 1024),
+                "driver_allocated_mb": torch.mps.driver_allocated_memory() / (1024 * 1024),
                 "recommended_max_mb": torch.mps.recommended_max_memory() / (1024 * 1024),
+                "max_observed_allocated_mb": self.max_allocated_mb,
             }
         except Exception as exc:  # pragma: no cover - best effort
             return {"error": str(exc)}
@@ -466,8 +546,10 @@ class PerformanceMonitor:
             "warmup_updates_excluded": self.warmup_updates,
             "updates_measured": len(self.update_times),
             "measured_tokens": self.measured_tokens(),
-            "tokens_per_second": self.tokens_per_second(),
-            "avg_update_seconds": self.avg_update_seconds(),
+            "full_training_tokens_per_second": self.full_training_tokens_per_second(),
+            "end_to_end_tokens_per_second": self.end_to_end_tokens_per_second(),
+            "avg_full_update_seconds": self.avg_full_update_seconds(),
+            "avg_optimizer_only_seconds": self.avg_optimizer_only_seconds(),
             "total_wall_seconds": self.total_wall_seconds(),
             "validation_count": len(self.validation_times),
             "avg_validation_seconds": self.avg_validation_seconds(),
@@ -475,6 +557,7 @@ class PerformanceMonitor:
             "checkpoint_count": len(self.checkpoint_times),
             "avg_checkpoint_seconds": self.avg_checkpoint_seconds(),
             "total_checkpoint_seconds": self.total_checkpoint_seconds(),
+            "unaccounted_seconds": self.unaccounted_seconds(),
             "checkpoint_sizes_bytes": self.checkpoint_sizes(),
             "mps_memory": self.mps_memory_stats(),
         }
@@ -517,8 +600,11 @@ class Trainer:
             betas=config.betas,
         )
 
-        # Learning-rate scheduler
-        total_updates = config.stop_after if config.stop_after else config.max_updates
+        # Learning-rate scheduler.
+        # total_updates is always max_updates (the planned total), not stop_after,
+        # so the learning-rate schedule is identical whether or not a run is
+        # interrupted early. A resumed run continues the same schedule.
+        total_updates = config.max_updates
         self.lr_scheduler = LearningRateScheduler(
             self.optimizer,
             config.peak_lr,
@@ -534,12 +620,20 @@ class Trainer:
             seed=config.seed,
         )
 
+        # Fixed validation batches: same windows at every evaluation,
+        # independent of the training sampler RNG.
+        self.val_batches: list[tuple[torch.Tensor, torch.Tensor]] = []
+        self._precompute_validation_batches(config)
+
         # Training state
         self.update_count = 0
         self.best_val_loss = float("inf")
         self.metrics_path = self.run_dir / "metrics.jsonl"
         self.last_path = self.run_dir / "last.pt"
         self.best_path = self.run_dir / "best.pt"
+
+        # Track max observed allocated memory
+        self._max_allocated_mb = 0.0
 
         # Resume if requested
         if resume:
@@ -562,6 +656,45 @@ class Trainer:
         torch.manual_seed(seed)
         if self.device.type == "mps":
             torch.mps.manual_seed(seed)
+
+    def _precompute_validation_batches(self, config: TrainConfig) -> None:
+        """Pre-compute fixed validation batches for consistent evaluation.
+
+        Uses evenly spaced start positions across the validation split so
+        the same windows are evaluated at every checkpoint. Tensors are
+        moved to the training device once. The training sampler RNG is
+        not consumed.
+        """
+        stream = self.sampler._stream("valid")
+        context = config.resolved_context_length
+        total_tokens = len(stream)
+        num_batches = 20
+        if total_tokens <= context:
+            # Not enough tokens for even one window; use what we have.
+            starts = [0]
+        else:
+            last_start = total_tokens - context - 1
+            starts = [
+                int(round(i * last_start / (num_batches - 1)))
+                if num_batches > 1
+                else 0
+                for i in range(num_batches)
+            ]
+            # De-duplicate while preserving order.
+            seen = set()
+            unique_starts = []
+            for s in starts:
+                if s not in seen:
+                    seen.add(s)
+                    unique_starts.append(s)
+            starts = unique_starts
+
+        self.val_batches = []
+        for start in starts:
+            x, y = self.sampler.batch_at("valid", [start])
+            x = x.to(self.device)
+            y = y.to(self.device)
+            self.val_batches.append((x, y))
 
     # ------------------------------------------------------------------
     # Checkpoint save / load
@@ -666,20 +799,31 @@ class Trainer:
         return loss
 
     def _validate(self, val_index: int) -> float:
-        """Run one validation batch and return the loss."""
+        """Evaluate on fixed validation batches with token-weighted average loss.
+
+        Uses the same pre-computed windows at every evaluation. Returns the
+        token-weighted average cross-entropy loss across all validation
+        batches. Does not consume the training sampler RNG.
+        """
         sync_device(self.device)
         start = time.perf_counter()
         self.model.eval()
+        total_loss = 0.0
+        total_tokens = 0
         with torch.no_grad():
-            x, y = self.sampler.validation_batch(self.config.microbatch_size, index=val_index)
-            x = x.to(self.device)
-            y = y.to(self.device)
-            loss = self._compute_loss(x, y)
+            for x, y in self.val_batches:
+                loss = self._compute_loss(x, y)
+                # Cross-entropy returns mean loss per token; weight by
+                # number of target tokens for a token-weighted average.
+                batch_tokens = y.numel()
+                total_loss += loss.item() * batch_tokens
+                total_tokens += batch_tokens
         sync_device(self.device)
         val_seconds = time.perf_counter() - start
         self.model.train()
         self.perf.record_validation(val_seconds)
-        return loss.item()
+        self.perf.observe_memory()
+        return total_loss / total_tokens if total_tokens > 0 else float("nan")
 
     # ------------------------------------------------------------------
     # Metrics logging
@@ -692,8 +836,13 @@ class Trainer:
     # Training loop
     # ------------------------------------------------------------------
     def train(self) -> None:
-        """Run the training loop with gradient accumulation."""
-        start_time = time.time()
+        """Run the training loop with gradient accumulation.
+
+        Times the entire optimizer update cycle: from before the first
+        microbatch is loaded through ``optimizer.step()`` completion.
+        Includes data loading, device transfers, forward, loss, backward,
+        gradient accumulation, clipping, and the optimizer update.
+        """
         max_updates = (
             self.config.stop_after
             if self.config.stop_after is not None
@@ -703,7 +852,22 @@ class Trainer:
         print(f"Training on {self.device}")
         print(f"Model: {self.config.model_variant} ({sum(p.numel() for p in self.model.parameters() if p.requires_grad):,} params)")
         print(f"Max updates: {max_updates}, tokens/update: {self.config.tokens_per_update}")
+        print(f"Save checkpoint every: {self.config.save_every} updates")
         print(f"Starting at update {self.update_count}")
+
+        # Validation before training (update 0).
+        if self.update_count == 0:
+            val_loss = self._validate(0)
+            print(f"Validation update   0: val_loss {val_loss:.6f}")
+            self._log_metrics(
+                {
+                    "update": 0,
+                    "val_loss": val_loss,
+                    "event": "validation",
+                }
+            )
+            self.best_val_loss = val_loss
+            self.save_best(val_loss)
 
         self.perf.start_training()
 
@@ -711,47 +875,64 @@ class Trainer:
             update = self.update_count
             lr = self.lr_scheduler.step(update)
 
+            # --- Time the full update cycle ---------------------------
+            sync_device(self.device)
+            update_start = time.perf_counter()
+
             # Gradient accumulation over microbatches
             self.optimizer.zero_grad(set_to_none=True)
             micro_losses: list[float] = []
 
-            for micro in range(self.config.gradient_accumulation):
+            for _micro in range(self.config.gradient_accumulation):
                 x, y = self.sampler.train_batch(self.config.microbatch_size)
                 x = x.to(self.device)
                 y = y.to(self.device)
                 loss = self._compute_loss(x, y)
                 (loss / self.config.gradient_accumulation).backward()
-                micro_losses.append(loss.item())
+                # Detach the scalar for logging without breaking the graph.
+                micro_losses.append(loss.detach())
 
             # Nonfinite loss detection
             mean_loss = sum(micro_losses) / len(micro_losses)
-            if not math.isfinite(mean_loss):
-                raise FloatingPointError(f"Nonfinite loss at update {update}: {mean_loss}")
+            mean_loss_value = mean_loss.item()
+            if not math.isfinite(mean_loss_value):
+                raise FloatingPointError(f"Nonfinite loss at update {update}: {mean_loss_value}")
 
             # Gradient clipping
             grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.config.grad_clip)
-            if not torch.isfinite(grad_norm):
+            grad_norm_value = grad_norm.item()
+            if not math.isfinite(grad_norm_value):
                 raise FloatingPointError(f"Nonfinite gradient norm at update {update}")
 
-            # Optimizer step
+            # Optimizer-only timing (optional, nested inside full timing)
             sync_device(self.device)
-            update_start = time.perf_counter()
+            opt_start = time.perf_counter()
             self.optimizer.step()
             sync_device(self.device)
-            update_seconds = time.perf_counter() - update_start
+            optimizer_only_seconds = time.perf_counter() - opt_start
+
+            sync_device(self.device)
+            full_update_seconds = time.perf_counter() - update_start
+
             self.update_count += 1
 
-            # Time the update (sync device so async kernels are included)
-            self.perf.record_update(self.update_count, update_seconds, self.config.tokens_per_update)
+            # Record timing (excludes warmup updates)
+            self.perf.record_update(
+                self.update_count,
+                full_update_seconds,
+                self.config.tokens_per_update,
+                optimizer_only_seconds=optimizer_only_seconds,
+            )
+            self.perf.observe_memory()
 
             # Log metrics
             record = {
                 "update": self.update_count,
                 "lr": lr,
-                "loss": mean_loss,
-                "grad_norm": grad_norm.item() if torch.is_tensor(grad_norm) else grad_norm,
+                "loss": mean_loss_value,
+                "grad_norm": grad_norm_value,
                 "tokens": self.update_count * self.config.tokens_per_update,
-                "elapsed": time.time() - start_time,
+                "elapsed": time.perf_counter() - self.perf.total_start,
             }
             self._log_metrics(record)
 
@@ -760,11 +941,11 @@ class Trainer:
                 print(
                     f"update {self.update_count:5d} | "
                     f"lr {lr:.6f} | "
-                    f"loss {mean_loss:.6f} | "
-                    f"grad {grad_norm:.4f}"
+                    f"loss {mean_loss_value:.6f} | "
+                    f"grad {grad_norm_value:.4f}"
                 )
 
-            # Validation
+            # Validation at fixed intervals (not duplicating final update)
             if self.update_count % self.config.val_every == 0:
                 val_loss = self._validate(self.update_count // self.config.val_every)
                 record = {
@@ -776,18 +957,31 @@ class Trainer:
                 print(f"  validation update {self.update_count}: val_loss {val_loss:.6f}")
                 self.save_best(val_loss)
 
-            # Save last checkpoint every update (atomic)
-            self.save_last()
+            # Save last checkpoint at configured frequency
+            if self.update_count % self.config.save_every == 0:
+                self.save_last()
 
             # Check stop-after
             if self.config.stop_after is not None and self.update_count >= self.config.stop_after:
                 break
 
-        # Final validation
-        final_val = self._validate(self.update_count // self.config.val_every + 1)
-        print(f"\nTraining complete. Final validation loss: {final_val:.6f}")
-        print(f"Best validation loss: {self.best_val_loss:.6f}")
-        self.save_best(final_val)
+        # Final validation (skip if we just validated at this update)
+        last_val_update = (self.update_count // self.config.val_every) * self.config.val_every
+        if last_val_update != self.update_count:
+            final_val = self._validate(0)
+            print(f"\nFinal validation: val_loss {final_val:.6f}")
+            self._log_metrics(
+                {
+                    "update": self.update_count,
+                    "val_loss": final_val,
+                    "event": "validation",
+                }
+            )
+            self.save_best(final_val)
+        else:
+            final_val = self.best_val_loss
+
+        print(f"\nTraining complete. Best validation loss: {final_val:.6f}")
         self.save_last()
 
         self.perf.end_training()
@@ -812,19 +1006,25 @@ class Trainer:
         print(f"Warmup excluded   : {report['warmup_updates_excluded']} updates")
         print(f"Updates measured  : {report['updates_measured']}")
         print(f"Measured tokens   : {report['measured_tokens']:,}")
-        print(f"Tokens/sec        : {report['tokens_per_second']:.2f}")
-        print(f"Avg update sec    : {report['avg_update_seconds']:.4f}")
-        print(f"Total wall sec    : {report['total_wall_seconds']:.2f}")
-        print(f"Validations       : {report['validation_count']}")
-        print(f"Avg val sec       : {report['avg_validation_seconds']:.4f}")
-        print(f"Total val sec     : {report['total_validation_seconds']:.2f}")
-        print(f"Checkpoints       : {report['checkpoint_count']}")
-        print(f"Avg ckpt sec      : {report['avg_checkpoint_seconds']:.4f}")
-        print(f"Total ckpt sec    : {report['total_checkpoint_seconds']:.2f}")
-        print(f"Checkpoint sizes  : {report['checkpoint_sizes_bytes']}")
-        if report["mps_memory"]:
-            print(f"MPS allocated MB  : {report['mps_memory'].get('current_allocated_mb', 0):.1f}")
-            print(f"MPS max MB        : {report['mps_memory'].get('recommended_max_mb', 0):.1f}")
+        print(f"Full training tok/sec : {report['full_training_tokens_per_second']:.2f}")
+        print(f"End-to-end tok/sec        : {report['end_to_end_tokens_per_second']:.2f}")
+        print(f"Avg full update sec   : {report['avg_full_update_seconds']:.4f}")
+        print(f"Avg optimizer-only sec  : {report['avg_optimizer_only_seconds']:.4f}")
+        print(f"Total wall sec        : {report['total_wall_seconds']:.2f}")
+        print(f"Unaccounted sec       : {report['unaccounted_seconds']:.2f}")
+        print(f"Validations           : {report['validation_count']}")
+        print(f"Avg val sec           : {report['avg_validation_seconds']:.4f}")
+        print(f"Total val sec         : {report['total_validation_seconds']:.2f}")
+        print(f"Checkpoints           : {report['checkpoint_count']}")
+        print(f"Avg ckpt sec          : {report['avg_checkpoint_seconds']:.4f}")
+        print(f"Total ckpt sec        : {report['total_checkpoint_seconds']:.2f}")
+        print(f"Checkpoint sizes      : {report['checkpoint_sizes_bytes']}")
+        mem = report["mps_memory"]
+        if mem:
+            print(f"MPS current allocated MB : {mem.get('current_allocated_mb', 0):.1f}")
+            print(f"MPS driver allocated MB  : {mem.get('driver_allocated_mb', 0):.1f}")
+            print(f"MPS recommended max MB   : {mem.get('recommended_max_mb', 0):.1f}")
+            print(f"MPS max observed alloc MB: {mem.get('max_observed_allocated_mb', 0):.1f}")
         print("=" * 60)
 
         # Save structured report
@@ -869,6 +1069,10 @@ def build_argparser() -> argparse.ArgumentParser:
         "--val-every", type=int, default=50,
         help="Validate every N updates",
     )
+    parser.add_argument(
+        "--save-every", type=int, default=10,
+        help="Save last checkpoint every N updates",
+    )
     return parser
 
 
@@ -884,6 +1088,7 @@ def main() -> None:
         run_dir=args.run_dir,
         resume=args.resume,
         val_every=args.val_every,
+        save_every=args.save_every,
     )
 
     trainer = Trainer(config, Path(args.run_dir), resume=args.resume)

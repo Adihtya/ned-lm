@@ -233,7 +233,7 @@ existing local TinyStories dataset:
 ```sh
 source .venv/bin/activate
 python -m ned.train --device mps --config full --updates 100 \
-    --run-dir runs/pilot --val-every 50
+    --run-dir runs/pilot02 --val-every 50 --save-every 10
 ```
 
 Results:
@@ -243,15 +243,17 @@ Results:
 | Device | MPS (Apple Silicon) |
 | Model | Full NED-10M (10,101,760 params) |
 | Dataset | TinyStories train split (2,007,183 tokens) |
-| Initial loss | 8.3910 |
+| Initial training loss | 8.3910 |
 | Final training loss | 4.8216 |
-| Validation loss @50 | 5.0462 |
-| Validation loss @100 | 4.7632 |
-| Best validation loss | 4.7632 |
+| Validation @0 | 8.3777 |
+| Validation @50 | 5.1840 |
+| Validation @100 | 4.8559 |
+| Best validation loss | 4.8559 |
 | Tokens processed | 409,600 |
-| Tokens/sec (compute) | 660,889 |
-| Avg update sec | 0.0062 |
-| Total wall sec | 27.82 |
+| Full training throughput | 23,347 tokens/sec |
+| End-to-end throughput | 21,514 tokens/sec |
+| Avg full update sec | 0.1754 |
+| Total wall sec | 19.04 |
 | Checkpoint sizes | ~121 MB each (last.pt, best.pt) |
 
 The initial loss (~8.39) is near the uniform random baseline ln(4096) ≈ 8.318.
@@ -259,12 +261,15 @@ The final loss (4.82) is well below baseline, showing clear evidence of
 learning. Validation loss tracks training loss, indicating no overfitting at
 pilot scale.
 
-Artifacts are stored under `runs/pilot/` (excluded from Git):
+Artifacts are stored under `runs/pilot02/` (excluded from Git):
 `last.pt`, `best.pt`, `metrics.jsonl`, `performance_report.json`.
+The original `runs/pilot/` from the first measurement attempt is preserved.
 
 Performance measurement (`PerformanceMonitor` in `ned.train`):
+- Times the full optimizer update cycle (data load → optimizer.step())
 - Excludes first 10 warmup updates from throughput
 - Synchronizes MPS at measurement boundaries
-- Measures tokens/sec, update/validation/checkpoint timing
-- Records MPS memory, checkpoint sizes, device/PyTorch/git revision
+- Reports full training throughput, end-to-end throughput,
+  validation overhead, checkpoint overhead, optimizer-only timing
+- Records current/driver/recommended/max-observed MPS memory separately
 - Writes structured JSON report to `<run-dir>/performance_report.json`
