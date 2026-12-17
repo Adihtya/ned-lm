@@ -288,6 +288,8 @@ source .venv/bin/activate
 python -m ned.sample --run runs/pilot02 --prompt "Once upon a time" --temperature 0.0 --device mps
 
 # Temperature sampling (default: temp=0.8, top_k=40, seed=42)
+# Temperature < 1.0 sharpens the probability distribution (higher peaks),
+# temperature > 1.0 flattens it.
 python -m ned.sample --run runs/pilot02 --prompt "Once upon a time" --device mps
 
 # Custom settings
