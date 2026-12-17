@@ -136,3 +136,36 @@ All commands below exited 0 in the activated environment.
 No existing files were modified. Next milestone: page 10 (Block and NED
 classes, embeddings, cross-entropy loss, verify 10,101,760 parameters and
 output shape (1, 256, 4096)). Do not begin training without explicit approval.
+
+# Session 07 · Complete Transformer decoder verified (page 10)
+
+Implemented `ned.model.Block` and `ned.model.NED` (the complete decoder-only
+language model), reusing `CausalSelfAttention` from page 9.
+
+Components:
+- `Block`: pre-LayerNorm decoder block with `ln1 -> CausalSelfAttention ->
+  dropout -> residual`, then `ln2 -> FFN(Linear-GELU-Linear) -> dropout ->
+  residual`.
+- `NED`: independent token + learned absolute position embeddings, six
+  independent `Block`s via `nn.ModuleList`, final `LayerNorm`, independent
+  output projection `lm_head` without bias, optional cross-entropy loss, and
+  weight initialization (Normal 0.02 / zeros bias / LayerNorm 1/0, with
+  residual-branch output projections scaled by 0.02/sqrt(2*num_blocks)).
+
+All commands below exited 0 in the activated environment.
+
+- `python -m pytest -q tests/test_model.py` passed 17 tests:
+  exact parameter count 10,101,760, component breakdown (token emb
+  1,310,720 / position emb 81,920 / six blocks 7,397,760 / final LN 640 /
+  output 1,310,720), output shape (1, 256, 4096), six independent blocks,
+  independent input/output embeddings, optional cross-entropy loss, no
+  future-token leakage at the whole-model level, finite gradients, single-token
+  inference, rejection of over-length contexts, TINY_CONFIG (30,080 params),
+  CPU plus MPS where available, deterministic eval, finite logits.
+- `python -m pytest -q` passed all 97 tests (80 existing + 17 new), 0 failures.
+- `python -m ned.doctor`, `python -m ned.data`, `python -m ned.tokenize
+  inspect ...` all continue to pass.
+
+No existing source files were modified. Next milestone: page 11 (tiny overfit
+experiment / AdamW training). Do not begin training without explicit approval.
+Do not push this session until explicitly approved.
