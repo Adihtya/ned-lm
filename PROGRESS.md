@@ -35,5 +35,22 @@ With the environment activated, all three commands exited 0.
 - `python -m pytest -q tests/test_config.py` passed 30 tests, including rejection of width 321 with 5 heads.
 - `python -m pytest -q` passed all 31 tests.
 
-Next is page 6. Test document cleaning and deterministic 90/5/5 splits
-with synthetic stories before importing any external dataset.
+# Session 03 · Dataset preparation verified
+
+All commands below exited 0 in the activated environment.
+
+- `python -m pytest -q tests/test_prepare.py::test_clean_and_deduplicate` passed 1 test.
+- `python -m pytest -q tests/test_prepare.py tests/test_import_tinystories.py` passed 15 tests.
+- `python -m ned.prepare --input data/raw/stories.jsonl` retained all 100
+  local synthetic stories. Train 90, valid 6, test 4. No rejections.
+- `python -m pytest -q` passed all 46 tests.
+
+Each source story appeared exactly once. File hashes matched the manifest
+and repeated runs produced identical bytes. Reviewed training IDs s001–s005
+and four cross-split pairs with the highest word overlap. No variants were
+apparent in that sample. All data stays local. The optional TinyStories
+importer was tested with a simulated stream only.
+
+Next is page 7. Start with a small byte-level BPE round-trip test and fit
+only on training text. Use a larger, more varied corpus for the real
+4,096-token vocabulary.
