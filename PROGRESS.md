@@ -111,3 +111,28 @@ No model training or test-set scoring took place.
 
 Next is page 9. Compare causal attention with a tiny CPU reference and
 verify that changing future tokens cannot change earlier outputs.
+
+# Session 06 · Causal self-attention verified (page 9)
+
+Implemented `ned.model.CausalSelfAttention` (biased combined QKV projection,
+`torch.nn.functional.scaled_dot_product_attention` with `is_causal=True`,
+biased output projection, configurable dropout, zero attention dropout in
+eval) and `tests/test_attention.py` (an independent triangular-mask reference).
+
+All commands below exited 0 in the activated environment.
+
+- `python -m pytest -q tests/test_attention.py` passed 8 tests:
+  input/output shapes (2, 256, 320) -> (2, 256, 320), agreement with the
+  independent reference within float32 tolerance, no future-token leakage,
+  dropout disabled during evaluation, finite gradients after backward,
+  single-token input, TINY_CONFIG, CPU plus MPS where available.
+- `python -m pytest -q` passed all 80 tests (72 existing + 8 new), 0 failures.
+- `python -m ned.doctor` selected MPS and passed.
+- `python -m ned.data` returned contiguous (2, 256) torch.int64 batches and
+  the shift check passed.
+- `python -m ned.tokenize inspect "Hey Peter, notes kholo!"` round-tripped to
+  IDs [1, 2076, 2577, 15, 411, 320, 405, 75, 1604, 82, 4, 2].
+
+No existing files were modified. Next milestone: page 10 (Block and NED
+classes, embeddings, cross-entropy loss, verify 10,101,760 parameters and
+output shape (1, 256, 4096)). Do not begin training without explicit approval.
