@@ -257,3 +257,56 @@ No existing source files were modified. Next milestone: page 14
 (pilot training and compute measurement). Do not begin the 100-step
 pilot or the 2442-step full training run without explicit approval.
 Do not push this session until explicitly approved.
+
+# Session 10 · Pilot training and performance measurement (page 14 / Milestone 9)
+
+Implemented performance measurement in `ned.train` (PerformanceMonitor class)
+and ran the authorized 100-update pilot training on the full NED-10M model.
+
+PerformanceMonitor (added to ned/train.py):
+- Excludes first 10 warmup updates from throughput measurement
+- Synchronizes MPS at measurement boundaries (torch.mps.synchronize)
+- Measures target tokens/sec, avg seconds/update, validation time,
+  checkpoint save time, total wall-clock time
+- Records MPS memory statistics, checkpoint file sizes
+- Records device, PyTorch version, git revision
+- Generates structured JSON report and console summary
+
+Pilot training results (100 updates, MPS, full model, TinyStories train split):
+- Initial loss: 8.390999 (update 1) vs uniform baseline ln(4096)=8.317766
+- Final training loss: 4.821614 (update 100)
+- Validation loss @50: 5.046220 | @100: 4.763197
+- Best validation loss: 4.763197
+- Total tokens processed: 409,600 (100 × 4,096)
+- Training corpus: 2,007,183 tokens (9,025 stories)
+- Tokens/sec (compute): 660,889
+- Avg update sec: 0.0062
+- Total wall sec: 27.82
+- Total validation sec: 0.08 (3 validations)
+- Total checkpoint sec: 9.49 (103 checkpoints, ~121 MB each)
+- MPS allocated: 175.6 MB | recommended max: 12,124.2 MB
+- Checkpoint sizes: last.pt 121,325,075 bytes | best.pt 121,325,075 bytes
+- Both checkpoints load and restore correctly
+
+Estimated durations (pure compute at 660,889 tokens/sec):
+- 10M tokens: ~15.1 seconds compute
+- 25M tokens: ~37.8 seconds compute
+- 50M tokens: ~75.7 seconds compute
+- 100M tokens: ~151.3 seconds compute
+Note: These are compute-only estimates; checkpoint I/O adds significant overhead
+when saving every update (9.49s for 100 checkpoints in this run).
+
+Evidence of learning: Initial loss (8.39) is near the uniform random baseline
+(8.318). Final loss (4.82) is well below baseline, and loss decreases
+consistently across all 100 updates. Validation loss tracks training loss,
+indicating no overfitting at this scale. The model is learning but far from
+converged — 100 updates is only a pilot.
+
+Artifacts saved in runs/pilot/ (excluded from Git via runs/):
+last.pt, best.pt, metrics.jsonl, performance_report.json
+
+- `python -m pytest -q` passed all 135 tests, 0 failures.
+- Pilot ran via: `python -m ned.train --device mps --config full --updates 100 --run-dir runs/pilot --val-every 50`
+
+Next milestone: page 15 (text generation and evaluation). Do not begin the
+2442-step full training run without explicit approval.

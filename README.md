@@ -224,3 +224,47 @@ fingerprint, dataset split hashes, git revision, and dependency versions.
 Use `--resume` to continue from `last.pt` in a run directory. Use
 `--stop-after` to cap the number of optimizer updates. Run directories
 are protected against accidental overwrites unless `--resume` is given.
+
+## Pilot training (page 14)
+
+A controlled 100-update pilot was run on the full NED-10M model using the
+existing local TinyStories dataset:
+
+```sh
+source .venv/bin/activate
+python -m ned.train --device mps --config full --updates 100 \
+    --run-dir runs/pilot --val-every 50
+```
+
+Results:
+
+| Metric | Value |
+|--------|-------|
+| Device | MPS (Apple Silicon) |
+| Model | Full NED-10M (10,101,760 params) |
+| Dataset | TinyStories train split (2,007,183 tokens) |
+| Initial loss | 8.3910 |
+| Final training loss | 4.8216 |
+| Validation loss @50 | 5.0462 |
+| Validation loss @100 | 4.7632 |
+| Best validation loss | 4.7632 |
+| Tokens processed | 409,600 |
+| Tokens/sec (compute) | 660,889 |
+| Avg update sec | 0.0062 |
+| Total wall sec | 27.82 |
+| Checkpoint sizes | ~121 MB each (last.pt, best.pt) |
+
+The initial loss (~8.39) is near the uniform random baseline ln(4096) ≈ 8.318.
+The final loss (4.82) is well below baseline, showing clear evidence of
+learning. Validation loss tracks training loss, indicating no overfitting at
+pilot scale.
+
+Artifacts are stored under `runs/pilot/` (excluded from Git):
+`last.pt`, `best.pt`, `metrics.jsonl`, `performance_report.json`.
+
+Performance measurement (`PerformanceMonitor` in `ned.train`):
+- Excludes first 10 warmup updates from throughput
+- Synchronizes MPS at measurement boundaries
+- Measures tokens/sec, update/validation/checkpoint timing
+- Records MPS memory, checkpoint sizes, device/PyTorch/git revision
+- Writes structured JSON report to `<run-dir>/performance_report.json`

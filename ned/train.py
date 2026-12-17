@@ -228,6 +228,19 @@ def select_device(requested: str = "auto") -> torch.device:
     return torch.device(requested)
 
 
+def sync_device(device: torch.device) -> None:
+    """Synchronize the device for accurate timing boundaries.
+
+    MPS and CUDA operations are asynchronous; synchronizing ensures that
+    all kernels have completed before measuring elapsed time. CPU is
+    synchronous by default, so this is a no-op there.
+    """
+    if device.type == "mps" and torch.backends.mps.is_available():
+        torch.mps.synchronize()
+    elif device.type == "cuda" and torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+
 # ---------------------------------------------------------------------------
 # Checkpoint utilities
 # ---------------------------------------------------------------------------
@@ -338,6 +351,136 @@ def restore_rng_states(states: dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Performance measurement (page 14)
+# ---------------------------------------------------------------------------
+
+
+class PerformanceMonitor:
+    """Tracks training performance metrics for page 14 reporting.
+
+    Excludes the first ``warmup_updates`` from throughput measurement so
+    that GPU/MPS warm-up and initial allocation overhead do not skew the
+    numbers. Device synchronization is performed at measurement boundaries
+    so that asynchronous MPS/CUDA kernels are accounted for.
+    """
+
+    def __init__(self, device: torch.device, warmup_updates: int = 10) -> None:
+        self.device = device
+        self.warmup_updates = warmup_updates
+        self.update_times: list[tuple[int, float, int]] = []  # (update, seconds, tokens)
+        self.validation_times: list[float] = []
+        self.checkpoint_times: list[tuple[float, str, int]] = []  # (seconds, path, size_bytes)
+        self.total_start: float | None = None
+        self.total_end: float | None = None
+
+    # -- training timing ----------------------------------------------------
+    def start_training(self) -> None:
+        self.total_start = time.perf_counter()
+
+    def end_training(self) -> None:
+        self.total_end = time.perf_counter()
+
+    def record_update(self, update: int, seconds: float, tokens: int) -> None:
+        """Record one optimizer update's timing (excludes warmup updates)."""
+        if update > self.warmup_updates:
+            self.update_times.append((update, seconds, tokens))
+
+    # -- validation timing --------------------------------------------------
+    def record_validation(self, seconds: float) -> None:
+        self.validation_times.append(seconds)
+
+    # -- checkpoint timing --------------------------------------------------
+    def record_checkpoint(self, seconds: float, path: Path) -> None:
+        size = path.stat().st_size if path.exists() else 0
+        self.checkpoint_times.append((seconds, str(path), size))
+
+    # -- derived metrics ----------------------------------------------------
+    def measured_tokens(self) -> int:
+        return sum(tokens for _, _, tokens in self.update_times)
+
+    def measured_update_seconds(self) -> float:
+        return sum(seconds for _, seconds, _ in self.update_times)
+
+    def tokens_per_second(self) -> float:
+        total_time = self.measured_update_seconds()
+        if total_time <= 0:
+            return 0.0
+        return self.measured_tokens() / total_time
+
+    def avg_update_seconds(self) -> float:
+        times = [seconds for _, seconds, _ in self.update_times]
+        if not times:
+            return 0.0
+        return sum(times) / len(times)
+
+    def avg_validation_seconds(self) -> float:
+        if not self.validation_times:
+            return 0.0
+        return sum(self.validation_times) / len(self.validation_times)
+
+    def total_validation_seconds(self) -> float:
+        return sum(self.validation_times)
+
+    def avg_checkpoint_seconds(self) -> float:
+        times = [seconds for seconds, _, _ in self.checkpoint_times]
+        if not times:
+            return 0.0
+        return sum(times) / len(times)
+
+    def total_checkpoint_seconds(self) -> float:
+        return sum(seconds for seconds, _, _ in self.checkpoint_times)
+
+    def total_wall_seconds(self) -> float:
+        if self.total_start is None or self.total_end is None:
+            return 0.0
+        return self.total_end - self.total_start
+
+    def checkpoint_sizes(self) -> dict[str, int]:
+        return {path: size for _, path, size in self.checkpoint_times}
+
+    def mps_memory_stats(self) -> dict[str, Any]:
+        """Return MPS memory statistics if on an MPS device."""
+        if self.device.type != "mps" or not torch.backends.mps.is_available():
+            return {}
+        try:
+            return {
+                "current_allocated_mb": torch.mps.current_allocated_memory() / (1024 * 1024),
+                "recommended_max_mb": torch.mps.recommended_max_memory() / (1024 * 1024),
+            }
+        except Exception as exc:  # pragma: no cover - best effort
+            return {"error": str(exc)}
+
+    def report(self, config: TrainConfig, model: torch.nn.Module) -> dict[str, Any]:
+        """Build a structured performance report dictionary."""
+        n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        return {
+            "device": str(self.device),
+            "torch_version": torch.__version__,
+            "git_revision": git_revision(),
+            "model_variant": config.model_variant,
+            "trainable_parameters": n_params,
+            "microbatch_size": config.microbatch_size,
+            "context_length": config.resolved_context_length,
+            "gradient_accumulation": config.gradient_accumulation,
+            "tokens_per_update": config.tokens_per_update,
+            "warmup_updates_excluded": self.warmup_updates,
+            "updates_measured": len(self.update_times),
+            "measured_tokens": self.measured_tokens(),
+            "tokens_per_second": self.tokens_per_second(),
+            "avg_update_seconds": self.avg_update_seconds(),
+            "total_wall_seconds": self.total_wall_seconds(),
+            "validation_count": len(self.validation_times),
+            "avg_validation_seconds": self.avg_validation_seconds(),
+            "total_validation_seconds": self.total_validation_seconds(),
+            "checkpoint_count": len(self.checkpoint_times),
+            "avg_checkpoint_seconds": self.avg_checkpoint_seconds(),
+            "total_checkpoint_seconds": self.total_checkpoint_seconds(),
+            "checkpoint_sizes_bytes": self.checkpoint_sizes(),
+            "mps_memory": self.mps_memory_stats(),
+        }
+
+
+# ---------------------------------------------------------------------------
 # Trainer
 # ---------------------------------------------------------------------------
 
@@ -355,6 +498,9 @@ class Trainer:
         self.device = select_device(config.device)
         self.run_dir = Path(run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
+
+        # Performance monitor (page 14)
+        self.perf = PerformanceMonitor(self.device, warmup_updates=10)
 
         # Set seeds before model creation so weights are deterministic.
         self._seed_everything(config.seed)
@@ -439,13 +585,21 @@ class Trainer:
 
     def save_last(self) -> None:
         """Atomically save the last checkpoint (always overwrites)."""
+        sync_device(self.device)
+        start = time.perf_counter()
         atomic_save(self._checkpoint_dict(), self.last_path)
+        sync_device(self.device)
+        self.perf.record_checkpoint(time.perf_counter() - start, self.last_path)
 
     def save_best(self, val_loss: float) -> None:
         """Atomically save the best checkpoint if this is the best so far."""
         if val_loss < self.best_val_loss:
             self.best_val_loss = val_loss
+            sync_device(self.device)
+            start = time.perf_counter()
             atomic_save(self._checkpoint_dict(), self.best_path)
+            sync_device(self.device)
+            self.perf.record_checkpoint(time.perf_counter() - start, self.best_path)
 
     def _load_checkpoint(self, path: Path) -> None:
         """Load a checkpoint and restore all training state."""
@@ -513,13 +667,18 @@ class Trainer:
 
     def _validate(self, val_index: int) -> float:
         """Run one validation batch and return the loss."""
+        sync_device(self.device)
+        start = time.perf_counter()
         self.model.eval()
         with torch.no_grad():
             x, y = self.sampler.validation_batch(self.config.microbatch_size, index=val_index)
             x = x.to(self.device)
             y = y.to(self.device)
             loss = self._compute_loss(x, y)
+        sync_device(self.device)
+        val_seconds = time.perf_counter() - start
         self.model.train()
+        self.perf.record_validation(val_seconds)
         return loss.item()
 
     # ------------------------------------------------------------------
@@ -545,6 +704,8 @@ class Trainer:
         print(f"Model: {self.config.model_variant} ({sum(p.numel() for p in self.model.parameters() if p.requires_grad):,} params)")
         print(f"Max updates: {max_updates}, tokens/update: {self.config.tokens_per_update}")
         print(f"Starting at update {self.update_count}")
+
+        self.perf.start_training()
 
         while self.update_count < max_updates:
             update = self.update_count
@@ -573,8 +734,15 @@ class Trainer:
                 raise FloatingPointError(f"Nonfinite gradient norm at update {update}")
 
             # Optimizer step
+            sync_device(self.device)
+            update_start = time.perf_counter()
             self.optimizer.step()
+            sync_device(self.device)
+            update_seconds = time.perf_counter() - update_start
             self.update_count += 1
+
+            # Time the update (sync device so async kernels are included)
+            self.perf.record_update(self.update_count, update_seconds, self.config.tokens_per_update)
 
             # Log metrics
             record = {
@@ -621,6 +789,49 @@ class Trainer:
         print(f"Best validation loss: {self.best_val_loss:.6f}")
         self.save_best(final_val)
         self.save_last()
+
+        self.perf.end_training()
+        self._print_performance_report()
+
+    def _print_performance_report(self) -> None:
+        """Print and save the page 14 performance report."""
+        report = self.perf.report(self.config, self.model)
+
+        print("\n" + "=" * 60)
+        print("PERFORMANCE REPORT (page 14)")
+        print("=" * 60)
+        print(f"Device            : {report['device']}")
+        print(f"PyTorch version   : {report['torch_version']}")
+        print(f"Git revision      : {report['git_revision']}")
+        print(f"Model variant     : {report['model_variant']}")
+        print(f"Trainable params  : {report['trainable_parameters']:,}")
+        print(f"Microbatch size   : {report['microbatch_size']}")
+        print(f"Context length    : {report['context_length']}")
+        print(f"Grad accumulation : {report['gradient_accumulation']}")
+        print(f"Tokens/update     : {report['tokens_per_update']:,}")
+        print(f"Warmup excluded   : {report['warmup_updates_excluded']} updates")
+        print(f"Updates measured  : {report['updates_measured']}")
+        print(f"Measured tokens   : {report['measured_tokens']:,}")
+        print(f"Tokens/sec        : {report['tokens_per_second']:.2f}")
+        print(f"Avg update sec    : {report['avg_update_seconds']:.4f}")
+        print(f"Total wall sec    : {report['total_wall_seconds']:.2f}")
+        print(f"Validations       : {report['validation_count']}")
+        print(f"Avg val sec       : {report['avg_validation_seconds']:.4f}")
+        print(f"Total val sec     : {report['total_validation_seconds']:.2f}")
+        print(f"Checkpoints       : {report['checkpoint_count']}")
+        print(f"Avg ckpt sec      : {report['avg_checkpoint_seconds']:.4f}")
+        print(f"Total ckpt sec    : {report['total_checkpoint_seconds']:.2f}")
+        print(f"Checkpoint sizes  : {report['checkpoint_sizes_bytes']}")
+        if report["mps_memory"]:
+            print(f"MPS allocated MB  : {report['mps_memory'].get('current_allocated_mb', 0):.1f}")
+            print(f"MPS max MB        : {report['mps_memory'].get('recommended_max_mb', 0):.1f}")
+        print("=" * 60)
+
+        # Save structured report
+        report_path = self.run_dir / "performance_report.json"
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+        print(f"Report saved to   : {report_path}")
 
 
 # ---------------------------------------------------------------------------
