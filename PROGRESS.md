@@ -176,8 +176,9 @@ Implemented `ned/debug_overfit.py` — NED's first controlled learning
 experiment — and `tests/test_debug_overfit.py`.
 
 Experiment: train the miniature 30,080-parameter NED model (TINY_CONFIG
-with dropout=0.0) on one fixed deterministic synthetic batch of distinct
-token IDs ([1..16] -> [2..17]) repeatedly with AdamW (lr=0.003,
+with dropout=0.0; TINY_CONFIG.num_blocks=2, so the tiny model has **two**
+Transformer blocks, not six) on one fixed deterministic synthetic batch of
+distinct token IDs ([1..16] -> [2..17]) repeatedly with AdamW (lr=0.003,
 weight_decay=0.0), seed 42, CPU, max 500 optimizer updates. No TinyStories
 data, no full 10M model.
 
@@ -194,13 +195,19 @@ Measured results (500 steps, 0.581 s):
 - Reloaded logits match : True
 - Predicted before: [6, 14, 48, ...]   Predicted after: [2, 3, 4, ..., 17] == target
 
+Note on loss timing: the per-step printed loss (e.g. step 500 = 0.002255)
+is the forward loss computed *before* that step's optimizer update. The
+final reported loss (0.002248) is computed in eval mode *after* the 500th
+and final optimizer update, so it is slightly lower. Both are correct
+measurements at different points in the update cycle.
+
 Artifacts saved in runs/debug_overfit/ (excluded from Git via runs/):
 tiny_model.pt, report.json, loss_curve.txt, accuracy_curve.txt.
 
 - `python -m pytest -q tests/test_debug_overfit.py` passed 10 tests.
 - `python -m pytest -q` passed all 107 tests (97 existing + 10 new), 0 failures.
 
-No existing source files were modified. Next milestone: page 12 (AdamW
-training, gradient accumulation, learning-rate scheduling, atomic
-checkpoint save/resume). Do not begin full-scale training without explicit
-approval. Do not push this session until explicitly approved.
+No existing source files were modified. Next milestone: pages 12-13
+(training engine and checkpoint recovery). Do not begin full-scale
+training without explicit approval. Do not push this session until
+explicitly approved.
