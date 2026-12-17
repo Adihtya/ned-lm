@@ -177,3 +177,50 @@ Training samples windows with replacement. A fixed batch replays the first
 draw for the seed. Validation uses its own seed and batch index, so use the
 same indices and batch size when comparing checkpoints. To inspect specific
 starting positions, call `sampler.batch_at("train", [0, 256])`.
+
+## Train the model (pages 12-13)
+
+The training engine (`ned.train`) runs the full training loop with gradient
+accumulation, learning-rate scheduling, validation, and atomic checkpointing.
+
+```sh
+source .venv/bin/activate
+
+# Tiny smoke test: 3 updates on CPU
+python -m ned.train --device cpu --config tiny --updates 3 --run-dir runs/smoke
+
+# Resume a previous run
+python -m ned.train --device cpu --config tiny --updates 10 --run-dir runs/smoke --resume
+
+# Stop after a specific number of updates
+python -m ned.train --device cpu --config tiny --updates 50 --stop-after 25
+```
+
+Key settings (from `TrainConfig`, matching the field guide):
+
+| Setting | Value |
+|---------|-------|
+| Optimizer | AdamW |
+| Peak learning rate | 0.0003 |
+| Betas | (0.9, 0.95) |
+| Weight decay | 0.1 (excluded from biases and LayerNorm) |
+| Microbatch size | 2 |
+| Context length | 256 (full) / 16 (tiny) |
+| Gradient accumulation | 8 |
+| Tokens per optimizer update | 4,096 (full) / 256 (tiny) |
+| Gradient clipping | 1.0 |
+| Precision | Float32 |
+| Warmup | 5% of updates, minimum one |
+| Cosine decay | to 10% of peak LR |
+| Seed | 42 |
+| Validation | every 50 updates |
+| Checkpoints | atomic `last.pt` and `best.pt` |
+
+Checkpoints store model weights, optimizer state, LR scheduler state,
+completed update count, model configuration, best validation loss, RNG
+states (Python, NumPy, PyTorch, MPS), sampler RNG state, tokenizer
+fingerprint, dataset split hashes, git revision, and dependency versions.
+
+Use `--resume` to continue from `last.pt` in a run directory. Use
+`--stop-after` to cap the number of optimizer updates. Run directories
+are protected against accidental overwrites unless `--resume` is given.

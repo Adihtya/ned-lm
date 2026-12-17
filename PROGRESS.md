@@ -211,3 +211,49 @@ No existing source files were modified. Next milestone: pages 12-13
 (training engine and checkpoint recovery). Do not begin full-scale
 training without explicit approval. Do not push this session until
 explicitly approved.
+
+# Session 09 · Training engine and checkpoint recovery (pages 12-13 / Milestone 8)
+
+Implemented `ned/train.py` — the complete training engine — and
+`tests/test_train.py` with 28 regression tests.
+
+Components:
+- `TrainConfig`: dataclass with all page 12-13 hyper-parameters
+  (AdamW lr=0.0003, betas=(0.9,0.95), weight_decay=0.1, microbatch=2,
+  context=256, gradient_accumulation=8, 4096 tokens/update, grad_clip=1.0,
+  warmup 5% min 1, cosine decay to 10%, seed 42, auto MPS/CPU,
+  val_every=50).
+- `LearningRateScheduler`: linear warmup then cosine decay to 10% of peak.
+- `get_param_groups`: excludes biases and LayerNorm from weight decay.
+- `Trainer`: full training loop with gradient accumulation, validation,
+  JSONL metrics, nonfinite loss/gradient detection, atomic checkpoints.
+- Checkpoint save/load: model weights, optimizer state, LR scheduler state,
+  update count, best val loss, model config, tokenizer fingerprint,
+  dataset split hashes, git revision, dependency versions, Python/NumPy/
+  PyTorch/MPS RNG states, sampler RNG state.
+- Atomic `last.pt` and `best.pt` saves via temp-file + rename.
+- Run-overwrite protection; `--resume` allows continuing.
+- CLI: `--device`, `--config`, `--updates`, `--stop-after`, `--run-dir`,
+  `--resume`, `--val-every`.
+
+All commands below exited 0 in the activated environment.
+
+- `python -m pytest -q tests/test_train.py` passed 28 tests:
+  config defaults, tiny/full model config, param groups (weight decay
+  exclusions), LR warmup and cosine decay, trainer initialization,
+  single update, 10 uninterrupted vs 5+restore+5 resume equivalence
+  (params, optimizer state, LR, losses within tolerance), gradient
+  accumulation, checkpoint save/load, best/last checkpoint behavior,
+  resume restores state, corrupted checkpoint rejection, incompatible
+  config rejection, run-overwrite protection, resume allows overwrite,
+  nonfinite loss detection, metrics JSONL, atomic save, RNG states in
+  checkpoint, LR schedule state in checkpoint, warmup minimum one step,
+  cosine decay minimum LR.
+- `python -m pytest -q` passed all 135 tests (107 existing + 28 new),
+  0 failures.
+- `python -m ned.train --help` shows all CLI options.
+
+No existing source files were modified. Next milestone: page 14
+(pilot training and compute measurement). Do not begin the 100-step
+pilot or the 2442-step full training run without explicit approval.
+Do not push this session until explicitly approved.
