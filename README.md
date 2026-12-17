@@ -147,3 +147,33 @@ After a new fit, run `encode` again. It verifies the hashes, checks every
 round trip and stages all three files before replacing previous output.
 Use `ned.tokenize.load_tokenizer` when reloading so literal marker strings
 inside story text remain ordinary text.
+
+## Sample next-token batches
+
+After encoding, run `python -m ned.data` to check the shapes, target shift
+and repeatability of the validation and debug batches on local files.
+
+```python
+from ned.data import BatchSampler
+
+sampler = BatchSampler(seed=42)
+x, y = sampler.train_batch(2)
+valid_x, valid_y = sampler.validation_batch(2, index=0)
+debug_x, debug_y = sampler.train_batch(2, fixed=True)
+```
+
+Each row comes from 257 consecutive token IDs. The first 256 form the input
+and the last 256 form the target. For example, the window
+`[8, 19, 42, 17, 3]` gives `x = [8, 19, 42, 17]` and `y = [19, 42, 17, 3]`
+with a context length of four. Windows can cross a story boundary marked by
+EOS and BOS, but stay inside a single split.
+
+The sampler checks the tokenizer fingerprint at construction. On first
+access to each split it checks the file size, hash and token range and
+keeps a read-only memory map. Only the requested windows are copied to
+contiguous CPU tensors of type `torch.long`.
+
+Training samples windows with replacement. A fixed batch replays the first
+draw for the seed. Validation uses its own seed and batch index, so use the
+same indices and batch size when comparing checkpoints. To inspect specific
+starting positions, call `sampler.batch_at("train", [0, 256])`.

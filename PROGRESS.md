@@ -93,5 +93,21 @@ Observed ID range 1–4,095. Padding ID 0 is unused in these streams.
 | valid | 485 | 106,069 |
 | test | 490 | 109,071 |
 
-Next is page 8. Test a one-token target shift, then memory-map the files
-under `data/encoded/` after verifying their sizes and tokenizer hash.
+# Session 05 · Next-token batches verified
+
+All commands exited 0 in the activated environment.
+
+- `python -m pytest -q tests/test_data.py::test_one_token_shift` passed 1 test.
+- `python -m pytest -q tests/test_data.py` passed 13 tests.
+- `python -m ned.data` returned contiguous (2, 256) torch.int64 inputs and
+  targets. The first five inputs were [551, 368, 748, 425, 506] and the
+  targets were [368, 748, 425, 506, 324]. The shift check passed.
+- `python -m pytest -q` passed all 72 tests.
+
+First and last windows matched direct reads from each binary file. Final
+legal starts were 2,006,926 (train), 105,812 (valid) and 108,814 (test).
+Validation and fixed batches stayed identical after 100 training draws.
+No model training or test-set scoring took place.
+
+Next is page 9. Compare causal attention with a tiny CPU reference and
+verify that changing future tokens cannot change earlier outputs.
