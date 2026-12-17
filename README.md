@@ -337,6 +337,62 @@ Key features:
 - Validation loss: 4.868354
 - Perplexity: 130.11
 - Total targets: 106,068 (every eligible next-token in valid split)
+
+### Dataset expansion (page 15 / Milestone 11A)
+
+Expanded TinyStories from 10,000 to 100,000 examples (98,983 retained after deduplication).
+
+**New components:**
+
+1. **Supervised subprocess import (`ned/import_tinystories_subprocess.py`)** - Atomic completion manifest, Arrow shutdown handled via supervised subprocess.
+2. **Frozen-tokenizer encoding (`ned/tokenize.py`)** - `frozen-encode` subcommand loads frozen tokenizer, encodes expanded splits independently.
+3. **`--data-dir` CLI for training** - Explicit dataset selection via `ned.train --data-dir`.
+4. **`--benchmark-dir` for evaluation** - External validation dataset evaluation with provenance tracking.
+
+**Expanded dataset (100K):**
+
+| Metric | Original (10K) | Expanded (100K) |
+|--------|----------------|-----------------|
+| Total stories imported | 10,000 | 100,000 |
+| Retained after dedup | 9,025 | 98,983 |
+| Train tokens | 2,007,183 | 20,223,139 |
+| Valid tokens | 106,069 | 1,116,229 |
+| Test tokens | 109,071 | 1,089,795 |
+| Vocabulary size | 4,096 | 4,096 (frozen) |
+| Disk usage (encoded) | ~4.4 MB | ~44 MB |
+| Train/valid/test proportions | ~90/5/5 | ~90/5/5 |
+| Duplicate rejections | 0 | 1,017 |
+
+**Usage:**
+
+```sh
+# Import 100K TinyStories
+python -m ned.import_tinystories --output data/expanded100k/raw/tinystories-100k.jsonl \
+  --revision f54c09fd23315a6f9c86f9dc80f725de7d8f9c64 --limit 100000
+
+# Prepare splits
+python -m ned.prepare --input data/expanded100k/raw/tinystories-100k.jsonl \
+  --output data/expanded100k/splits
+
+# Encode with frozen tokenizer
+cp data/tokenizer.json data/expanded100k/tokenizer.json
+cp data/tokenizer.meta.json data/expanded100k/tokenizer.meta.json
+ln -sf splits data/expanded100k/tinystories-splits
+python -m ned.tokenize --data-dir data/expanded100k frozen-encode \
+  --tokenizer-dir data --splits-dir data/expanded100k/splits --output-dir data/expanded100k/encoded
+
+# Train with expanded data
+python -m ned.train --device mps --config full --updates 2442 \
+  --run-dir runs/train-100k --data-dir data/expanded100k --val-every 50 --save-every 50
+
+# Evaluate on expanded validation
+python -m ned.evaluate --run runs/train-100k --split valid --device mps
+
+# Evaluate on original validation (fair comparison)
+python -m ned.evaluate --run runs/train-100k --split valid --benchmark-dir data --device mps
+```
+
+**Test suite:** 181 tests pass (181 existing + 19 new).
 - Results saved to: runs/pilot02/eval_valid.json
 
 **Generation experiment (10 prompts, temp=0.8 vs greedy):**
