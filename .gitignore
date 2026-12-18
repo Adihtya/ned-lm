@@ -13,3 +13,6 @@ __pycache__/
 *.bin
 *.onnx
 .DS_Store
+
+# Local evaluation samples and measurements
+/output/evaluation/

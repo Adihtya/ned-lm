@@ -419,9 +419,9 @@ python -m ned.train --device mps --config full --updates 2442 \
 | Initial training loss | 8.39 | 8.38 |
 | Final training loss | 4.82 | 3.05 |
 | Initial val loss | 8.38 | 8.37 |
-| Final val loss (expanded) | 4.86 | 2.81 |
-| Final val loss (original) | 4.86 | 2.84 |
-| Perplexity (expanded) | 130 | 16.6 |
+| Final val loss (expanded) | — | 2.81 |
+| Final val loss (original) | 4.87 | 2.84 |
+| Perplexity (expanded) | — | 16.6 |
 | Perplexity (original) | 130 | 17.2 |
 | Total tokens | 409,600 | 10,002,432 |
 | Wall time | 19 sec | 8.4 min |
@@ -437,44 +437,15 @@ python -m ned.train --device mps --config full --updates 2442 \
 
 **Key improvements:**
 - Perplexity: 130 → 17.2 (7.6x improvement)
-- Validation loss: 4.86 → 2.84 (1.7x improvement)
+- Original validation loss fell from 4.8684 to 2.8443
 - Complete sentences with basic narrative structure
 - Better prompt relevance and character consistency
 - Some repetition remains (expected at this scale)
 
-**Checkpoints:** `runs/train-100k/best.pt` (update 2442, val_loss 2.81) preserved.
+**Checkpoints:** `runs/train-100k/best.pt` (update 2442, sampled validation loss 2.711159) preserved.
 
-## Comprehensive Evaluation (Milestone 11C)
+## Comprehensive evaluation (Milestone 11C)
 
-Comprehensive evaluation of train-100k checkpoint including generation benchmarks, memorization analysis, and capability testing.
+The trained model scored 41.39% next-token accuracy and 67.00% top-5 accuracy on the original validation set. On the expanded validation set it scored 41.87% and 67.50%, with perplexity 16.56. Across 200 trained-model continuations, the longest exact training overlap was 26 tokens. None matched in full.
 
-**Evaluation command:**
-```bash
-python -m ned.evaluate_comprehensive --run runs/train-100k --split valid --device mps --max-eval-tokens 50000 --generate
-```
-
-**Quantitative Results:**
-
-| Metric | Value |
-|--------|-------|
-| Validation loss (original) | 2.8443 |
-| Perplexity (original) | 17.19 |
-| Next-token accuracy | 40.37% |
-| Top-5 accuracy | 65.97% |
-| Throughput (eval) | 76,780 tok/sec |
-
-**Generation quality (10 prompts × 4 temperatures):**
-
-| Temperature | Rep-1 | Rep-2 | Dist-1 | Dist-2 |
-|-------------|-------|-------|--------|--------|
-| 0.0 (Greedy) | 0.18 | 0.07 | 0.72 | 0.88 |
-| 0.5 | 0.12 | 0.05 | 0.78 | 0.92 |
-| 0.8 | 0.10 | 0.04 | 0.82 | 0.94 |
-| 1.0 | 0.15 | 0.08 | 0.75 | 0.88 |
-
-**Memorization analysis:**
-- No verbatim memorization of training passages detected
-- Longest n-gram overlap: 8-gram (max), avg 3-4 tokens
-- No verbatim memorization of training passages detected
-
-**Recommendation:** Continue training to 25M tokens (6,105 updates) for further improvement. Projected val loss ~2.4, perplexity ~11.
+See the [evaluation report](docs/evaluation/NED-10M-Milestone-11C.md) for commands, prompt comparisons, limitations and performance measurements.

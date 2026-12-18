@@ -227,16 +227,17 @@ def test_verify_tokenizer_mismatch_rejected(tmp_data_dir):
         )
         tokenizer_fp = tokenizer_fingerprint(checkpoint_dir)
 
+    # At 260 entries the byte alphabet and special IDs leave no room for merges.
     # Create different tokenizer
     with tempfile.TemporaryDirectory() as tmpdir:
         different_dir = Path(tmpdir) / "different"
         different_dir.mkdir()
 
-        tokenizer2 = train_tokenizer(["Different text."], vocab_size=260)
+        tokenizer2 = train_tokenizer(["Different text."], vocab_size=264)
         tokenizer2.save(str(different_dir / "tokenizer.json"))
         meta2 = {
             "sha256": file_hash(different_dir / "tokenizer.json"),
-            "vocab_size": 260,
+            "vocab_size": tokenizer2.get_vocab_size(),
             "special_ids": {s: tokenizer2.token_to_id(s) for s in SPECIAL},
             "splits_dir": "encoded",
             "train_sha256": "",
@@ -280,7 +281,7 @@ def test_verify_dataset_splits_mismatch_rejected(tmp_data_dir):
         (encoded / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
         with pytest.raises(ValueError, match="Dataset split hash mismatch"):
-            verify_dataset_splits(different_dir, expected_hashes)
+            verify_dataset_splits(different_dir, expected)
 
 
 def test_generate_text_reproducibility(tmp_data_dir, tiny_checkpoint):
@@ -296,11 +297,11 @@ def test_generate_text_reproducibility(tmp_data_dir, tiny_checkpoint):
     pad_id = local_info["special_ids"]["<pad>"]
 
     result1 = generate_text(
-        model, None, "Once upon a time", 10, 0.8, 40, 42,
+        model, tokenizer, "Once upon a time", 10, 0.8, 40, 42,
         device, eos_id=2, pad_id=0, bos_id=1
     )
     result2 = generate_text(
-        model, None, "Once upon a time", 10, 0.8, 40, 42,
+        model, tokenizer, "Once upon a time", 10, 0.8, 40, 42,
         device, eos_id=2, pad_id=0, bos_id=1
     )
 
@@ -321,11 +322,11 @@ def test_generate_text_temperature_zero_is_greedy(tmp_data_dir, tiny_checkpoint)
     pad_id = local_info["special_ids"]["<pad>"]
 
     greedy_result = generate_text(
-        model, None, "Once upon a time", 10, 0.0, 40, 42,
+        model, tokenizer, "Once upon a time", 10, 0.0, 40, 42,
         device, eos_id=2, pad_id=0, bos_id=1
     )
     temp_zero_result = generate_text(
-        model, None, "Once upon a time", 10, 0.0, 40, 42,
+        model, tokenizer, "Once upon a time", 10, 0.0, 40, 42,
         device, eos_id=2, pad_id=0, bos_id=1
     )
 
@@ -371,5 +372,35 @@ def test_compute_metrics_no_overlap(tmp_data_dir, tiny_checkpoint):
     assert metrics["total_targets"] == 32
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+
+@pytest.mark.parametrize("limit", [1, 15, 16, 17, 33, 84])
+def test_target_coverage(tmp_data_dir, tiny_checkpoint, limit):
+    device = select_device("cpu")
+    model, _, _ = load_checkpoint_for_eval(tiny_checkpoint, device)
+    sampler = BatchSampler(data_dir=tmp_data_dir, context_length=16, seed=42)
+    seen = []
+
+    def record(x, targets):
+        seen.extend(targets.flatten().tolist())
+        return model(x, targets=targets)
+
+    metrics = compute_metrics(record, sampler, "valid", device, limit)
+    assert metrics["total_targets"] == limit
+    assert seen == sampler._stream("valid")[1:limit + 1].tolist()
+
+
+def test_unique_prompts():
+    from ned.evaluate_comprehensive import PROMPTS
+
+    prompts = [p for group in PROMPTS.values() for p in group]
+    assert len(prompts) == len(set(prompts)) == 50
+
+
+def test_overlap_interior_and_full():
+    from ned.overlap import measure
+
+    samples = [dict(prompt="a", temperature=0, tokens=ids)
+               for ids in ([8, 1, 2, 3, 9], [1, 2, 3], [], [7])]
+    results = measure(np.array([1, 2, 4, 1, 2, 3], dtype="<u2"), samples)
+    assert [r["longest"] for r in results] == [3, 3, 0, 0]
+    assert [r["full_match"] for r in results] == [False, True, False, False]

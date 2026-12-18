@@ -14,12 +14,12 @@ Measures:
 import argparse
 import json
 import math
+import resource
 import time
 from collections import Counter
 from pathlib import Path
 
 import torch
-import torch.nn.functional as F
 
 from ned.config import NEDConfig
 from ned.data import BatchSampler
@@ -107,25 +107,22 @@ def compute_metrics(model, sampler, split, device, max_tokens=None):
     context_length = sampler.context_length
     total_tokens = len(tokens)
 
-    if max_tokens and total_tokens > max_tokens:
-        total_tokens = max_tokens
+    if max_tokens is not None:
+        total_tokens = min(total_tokens, max_tokens + 1)
+    if total_tokens < 2:
+        raise ValueError("Need at least one next-token target")
 
-    if total_tokens <= context_length:
-        raise ValueError(f"Split {split} needs at least {context_length + 1} tokens")
-
+    started = time.perf_counter()
     total_loss = 0.0
     total_targets = 0
     total_correct = 0
     total_top5_correct = 0
-    tokens_per_second_list = []
 
+    # The last token is a target only. Include the final partial window.
     start_idx = 0
-    while start_idx < total_tokens - context_length:
+    while start_idx < total_tokens - 1:
         end_idx = min(start_idx + context_length, total_tokens - 1)
         window_len = end_idx - start_idx
-
-        if window_len < 1:
-            break
 
         input_ids = tokens[start_idx:end_idx]
         target_ids = tokens[start_idx + 1:end_idx + 1]
@@ -133,17 +130,7 @@ def compute_metrics(model, sampler, split, device, max_tokens=None):
         x = torch.from_numpy(input_ids.astype("int64")).unsqueeze(0).to(device)
         y = torch.from_numpy(target_ids.astype("int64")).unsqueeze(0).to(device)
 
-        if device.type == "mps":
-            torch.mps.synchronize()
-        start_time = time.perf_counter()
-
-        logits, _ = model(x, targets=y)
-
-        if device.type == "mps":
-            torch.mps.synchronize()
-        elapsed = time.perf_counter() - start_time
-
-        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))
+        logits, loss = model(x, targets=y)
         total_loss += loss.item() * y.numel()
 
         # Next-token accuracy
@@ -156,16 +143,13 @@ def compute_metrics(model, sampler, split, device, max_tokens=None):
 
         total_targets += y.numel()
 
-        tokens_per_second = y.numel() / elapsed if elapsed > 0 else 0
-        tokens_per_second_list.append(tokens_per_second)
-
         start_idx += window_len
 
     mean_loss = total_loss / total_targets if total_targets > 0 else float('inf')
     perplexity = math.exp(mean_loss) if mean_loss < 100 else float('inf')
     accuracy = total_correct / total_targets if total_targets > 0 else 0
     top5_accuracy = total_top5_correct / total_targets if total_targets > 0 else 0
-    avg_tokens_per_sec = sum(tokens_per_second_list) / len(tokens_per_second_list) if tokens_per_second_list else 0
+    avg_tokens_per_sec = total_targets / (time.perf_counter() - started)
 
     return {
         "loss": mean_loss,
@@ -174,7 +158,6 @@ def compute_metrics(model, sampler, split, device, max_tokens=None):
         "top5_accuracy": top5_accuracy,
         "total_targets": total_targets,
         "tokens_per_second": avg_tokens_per_sec,
-        "tokens_per_second_list": tokens_per_second_list,
     }
 
 
@@ -187,20 +170,10 @@ def generate_text(model, tokenizer, prompt, max_new_tokens, temperature, top_k, 
     # Add BOS
     ids = [bos_id] + ids
 
-    # Crop if too long
-    if len(ids) > max_new_tokens + 256:
-        ids = ids[-(max_new_tokens + 256):]
-
-    input_ids = torch.tensor([ids], dtype=torch.long, device=device)
-
-    # Set seed for reproducibility
-    torch.manual_seed(seed)
-    if device.type == "mps":
-        torch.mps.manual_seed(seed)
-
-    generated_tokens = []
+    context = model.config.context_length
+    input_ids = torch.tensor([ids[-context:]], dtype=torch.long, device=device)
+    generator = torch.Generator().manual_seed(seed)
     token_ids = []
-    start_time = time.perf_counter()
 
     if device.type == "mps":
         torch.mps.synchronize()
@@ -225,33 +198,31 @@ def generate_text(model, tokenizer, prompt, max_new_tokens, temperature, top_k, 
                 next_logits = mask
 
             probs = torch.softmax(next_logits, dim=-1)
-            g = torch.Generator(device=device)
-            g.manual_seed(torch.seed())
-            next_token = int(torch.multinomial(probs, num_samples=1, generator=g).item())
+            next_token = torch.multinomial(probs.cpu(), 1, generator=generator).item()
 
         if next_token == eos_id:
             break
 
         token_ids.append(next_token)
-        generated_tokens.append(tokenizer.decode([next_token]))
+
 
         next_token_tensor = torch.tensor([[next_token]], dtype=torch.long, device=device)
         input_ids = torch.cat([input_ids, next_token_tensor], dim=1)
 
-        if input_ids.size(1) > 256:
-            input_ids = input_ids[:, -256:]
+        if input_ids.size(1) > context:
+            input_ids = input_ids[:, -context:]
 
     if device.type == "mps":
         torch.mps.synchronize()
     gen_elapsed = time.perf_counter() - gen_start
 
-    gen_tokens_per_sec = len(token_ids) / (time.perf_counter() - start_time) if (time.perf_counter() - start_time) > 0 else 0
+    gen_tokens_per_sec = len(token_ids) / gen_elapsed
 
     return {
         "tokens": token_ids,
-        "text": "".join(generated_tokens),
+        "text": tokenizer.decode(token_ids),
         "tokens_per_second": gen_tokens_per_sec,
-        "generation_time": time.perf_counter() - gen_start,
+        "generation_time": gen_elapsed,
         "num_generated": len(token_ids),
     }
 
@@ -286,166 +257,89 @@ def compute_distinct_n(text, n=1):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Comprehensive NED-10M evaluation (Milestone 11C)")
-    parser.add_argument("--run", type=Path, default=Path("runs/train-100k"), help="Run directory containing best.pt")
-    parser.add_argument("--split", type=str, default="valid", choices=("valid", "train", "test"), help="Split to evaluate")
-    parser.add_argument("--data-dir", type=Path, default=Path("data"), help="Training data directory (for tokenizer/checkpoint verification)")
-    parser.add_argument("--eval-data-dir", type=Path, default=None, help="Evaluation data directory (if different from training data)")
-    parser.add_argument("--device", type=str, default="auto", choices=("auto", "cpu", "mps"))
-    parser.add_argument("--output", type=Path, default=None, help="Output JSON file")
-    parser.add_argument("--max-eval-tokens", type=int, default=None, help="Max tokens to evaluate (for speed)")
-    parser.add_argument("--generate", action="store_true", help="Run generation benchmarks")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--eval-data-dir", type=Path)
+    parser.add_argument("--split", choices=["valid"], default="valid")
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--max-eval-tokens", type=int)
+    parser.add_argument("--generate", action="store_true")
     args = parser.parse_args()
-
+    if args.output.exists():
+        raise FileExistsError(args.output)
     device = select_device(args.device)
-
-    # Load checkpoint
-    print(f"Loading checkpoint from {args.run} on {device}...")
-    model, model_config, tokenizer_info = load_checkpoint_for_eval(args.run, device)
-    print(f"Model: {model_config['num_blocks']} blocks, {model_config['width']} width, {model_config['vocab_size']} vocab, context {model_config['context_length']}")
-
-    # Verify tokenizer
-    verify_tokenizer(args.data_dir, tokenizer_info)
-    tokenizer, local_info = load_tokenizer(args.data_dir)
-    print(f"Tokenizer verified: vocab={local_info['vocab_size']}, sha256={local_info['sha256'][:16]}...")
-
-    # Verify dataset splits for training data (always check training data integrity)
-    checkpoint = torch.load(args.run / "best.pt", map_location=device, weights_only=False)
-    expected_split_hashes = checkpoint.get("dataset_split_hashes")
-    if expected_split_hashes:
-        # The checkpoint's dataset hashes correspond to the data used during training
-        # which is specified by the --data-dir used during training
-        # We need to use the same data dir that was used for training
-        train_data_dir = Path("data/expanded100k")  # This is where train-100k was trained
-        verify_dataset_splits(train_data_dir, expected_split_hashes)
-        print(f"Training dataset split verified: {args.split} sha256={expected_split_hashes.get(args.split, 'unknown')[:16]}...")
-
-    # Determine evaluation data directory
-    eval_data_dir = args.data_dir
-
-    # Get special token IDs
-    bos_id = local_info["special_ids"]["<bos>"]
-    eos_id = local_info["special_ids"]["<eos>"]
-    pad_id = local_info["special_ids"]["<pad>"]
-
-    # Create sampler
-    sampler = BatchSampler(
-        data_dir=args.data_dir,
-        context_length=model.config.context_length,
-        seed=42,
-    )
-
-    print(f"\n{'='*60}")
-    print(f"COMPREHENSIVE EVALUATION - {args.run}")
-    print(f"{'='*60}")
-    print(f"Split: {args.split}")
-    print(f"Device: {device}")
-    print(f"Max eval tokens: {args.max_eval_tokens or 'all'}")
-    print(f"{'='*60}\n")
-
-    # Run evaluation
-    print("Running comprehensive evaluation...")
-    metrics = compute_metrics(model, sampler, args.split, device, max_tokens=args.max_eval_tokens)
-
-    print(f"\n--- EVALUATION RESULTS ---")
-    print(f"Loss:           {metrics['loss']:.6f}")
-    print(f"Perplexity:     {metrics['perplexity']:.4f}")
-    print(f"Next-token Acc: {metrics['accuracy']:.4f} ({metrics['accuracy']*100:.2f}%)")
-    print(f"Top-5 Acc:      {metrics['top5_accuracy']:.4f} ({metrics['top5_accuracy']*100:.2f}%)")
-    print(f"Total targets:  {metrics['total_targets']:,}")
-    print(f"Tokens/sec:     {metrics['tokens_per_second']:.2f}")
-    print(f"Total targets:  {metrics['total_targets']:,}")
-
-    # Save results
-    results = {
-        "run_dir": str(args.run),
-        "split": args.split,
-        "device": str(device),
-        "metrics": metrics,
-        "git_revision": git_revision(),
-        "dependency_versions": dependency_versions(),
-    }
-
-    if args.output:
-        with open(args.output, "w") as f:
-            json.dump(results, f, indent=2)
-        print(f"\nResults saved to: {args.output}")
-
-    # Generation benchmarks
+    model, config, fingerprint = load_checkpoint_for_eval(args.run, device)
+    checkpoint = torch.load(args.run / "best.pt", map_location="cpu", weights_only=False)
+    hashes = checkpoint["dataset_split_hashes"]
+    verify_dataset_splits(args.data_dir, hashes)
+    benchmark = args.eval_data_dir or args.data_dir
+    for root in {args.data_dir, benchmark}:
+        verify_tokenizer(root, fingerprint)
+    tokenizer, info = load_tokenizer(args.data_dir)
+    sampler = BatchSampler(data_dir=benchmark, context_length=config["context_length"], seed=42)
+    result = dict(run=str(args.run), device=str(device), tokenizer=fingerprint,
+                  checkpoint_sha256=file_hash(args.run / "best.pt"),
+                  training_dir=str(args.data_dir), training_hash=hashes["train"],
+                  benchmark=str(benchmark), valid_hash=dataset_split_hashes(benchmark)["valid"],
+                  versions=dependency_versions(), revision=git_revision())
+    result["metrics"] = compute_metrics(model, sampler, "valid", device, args.max_eval_tokens)
+    print(result["metrics"], flush=True)
     if args.generate:
-        print(f"\n{'='*60}")
-        print("GENERATION BENCHMARKS")
-        print(f"{'='*60}")
+        result["samples"] = benchmark_samples(model, tokenizer, info, device)
+    result["peak_rss_native"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("x") as out:
+        json.dump(result, out, indent=2, allow_nan=False)
 
-        # Load tokenizer for generation
-        tokenizer, _ = load_tokenizer(args.data_dir)
-        bos_id = local_info["special_ids"]["<bos>"]
-        eos_id = local_info["special_ids"]["<eos>"]
-        pad_id = local_info["special_ids"]["<pad>"]
 
-        test_prompts = [
-            "Once upon a time",
-            "The little robot found a key",
-            "A boy went to the forest",
-            "One day, a little girl",
-            "The cat was sitting",
-            "Peter is a smart robot",
-            "Hello, how are you",
-            "The cat was sitting",
-            "There was a magical box",
-            "The dog and the little boy",
-        ]
+PROMPTS = {
+    "story": ["Once upon a time", "A tiny boat sailed", "The forest was quiet until",
+              "Under the stairs lived", "At midnight the clock"],
+    "grammar": ["The two cats were", "Yesterday I went", "She has never",
+                "If it rains tomorrow,", "They are playing"],
+    "character": ["Peter is a smart robot.", "Mina is a shy mouse. Mina",
+                  "Tom cannot swim. At the pool he", "Leo loves music. Leo",
+                  "My name is Jack. I"],
+    "object": ["The little robot found a key.", "The ball is red. Its color is",
+               "In the box is a pear. I opened the box and saw",
+               "I hid a coin in my shoe. The coin was", "The blue kite flew. The kite was"],
+    "cause": ["The glass fell and", "Because the ice melted,", "He forgot his umbrella so",
+              "The candle went out because", "The plant had no water so"],
+    "dialogue": ['"Hello," said Anna.', '"Where are you?" asked Dad.',
+                 '"Can I help?"', '"Thank you," she said.', '"What happened?"'],
+    "context": ["Sam has a dog named Pip. After lunch Sam called",
+                "I live in Goa. After my trip I returned home to",
+                "My bag is green. I lost it. I searched for my",
+                "We met on Friday. The day we met was",
+                "Ben gave Sue a toy. Now the toy belongs to"],
+    "reasoning": ["One plus two equals", "I had three apples and ate one. I have",
+                  "A is bigger than B. B is bigger than C. The biggest is",
+                  "Today is Monday. Tomorrow is", "Two pairs of socks make"],
+    "knowledge": ["The capital of India is", "Earth orbits the", "Water freezes at",
+                  "A baby cat is called a", "The largest ocean is"],
+    "instructions": ["Say only yes.", "List two fruits.", "Mujhe ek kahani sunao.",
+                     "Peter, time batao.", "Hindi mein hello bolo."],
+}
 
-        temperatures = [0.0, 0.5, 0.8, 1.0]
-        seed = 42
 
-        gen_results = {}
-        for prompt in test_prompts:
-            print(f"\nPrompt: {prompt!r}")
-            for temp in temperatures:
-                result = generate_text(
-                    model, tokenizer, prompt, 80, temp, 40, 42,
-                    device, eos_id=2, pad_id=0, bos_id=1
-                )
-                repetition_1 = compute_repetition_rate(result["text"], 1)
-                repetition_2 = compute_repetition_rate(result["text"], 2)
-                distinct_1 = compute_distinct_n(result["text"], 1)
-                distinct_2 = compute_distinct_n(result["text"], 2)
+def benchmark_samples(model, tokenizer, info, device):
+    special = info["special_ids"]
+    rows = []
+    for category, prompts in PROMPTS.items():
+        for prompt in prompts:
+            for temp in (0.0, 0.5, 0.8, 1.0):
+                sample = generate_text(model, tokenizer, prompt, 32, temp, 40, 42, device,
+                                       special["<eos>"], special["<pad>"], special["<bos>"])
+                sample.update(category=category, prompt=prompt, temperature=temp,
+                              seed=42, top_k=40, limit=32)
+                for n in (1, 2):
+                    sample[f"rep{n}"] = compute_repetition_rate(sample["text"], n)
+                    sample[f"dist{n}"] = compute_distinct_n(sample["text"], n)
+                rows.append(sample)
+    return rows
 
-                print(f"  T={temp:.1f}: {result['text'][:100]}...")
-                print(f"    Rep-1: {repetition_1:.3f}, Rep-2: {repetition_2:.3f}, Dist-1: {distinct_1:.3f}, Dist-2: {distinct_2:.3f}")
 
-                gen_results[f"{prompt}_t{temp}"] = {
-                    "text": result["text"],
-                    "tokens_per_second": result["tokens_per_second"],
-                    "generation_time": result["generation_time"],
-                    "num_generated": result["num_generated"],
-                    "repetition_1": repetition_1,
-                    "repetition_2": repetition_2,
-                    "distinct_1": distinct_1,
-                    "distinct_2": distinct_2,
-                }
-
-        results["generation"] = gen_results
-
-    # Save results
-    results = {
-        "run_dir": str(args.run),
-        "split": args.split,
-        "device": str(device),
-        "metrics": metrics,
-        "git_revision": git_revision(),
-        "dependency_versions": dependency_versions(),
-    }
-
-    if args.generate:
-        results["generation"] = gen_results
-
-    if args.output:
-        with open(args.output, "w") as f:
-            json.dump(results, f, indent=2)
-        print(f"\nResults saved to: {args.output}")
-
-    print(f"\n{'='*60}")
-    print("EVALUATION COMPLETE")
-    print(f"{'='*60}")
+if __name__ == "__main__":
+    main()
