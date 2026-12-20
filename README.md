@@ -449,3 +449,7 @@ python -m ned.train --device mps --config full --updates 2442 \
 The trained model scored 41.39% next-token accuracy and 67.00% top-5 accuracy on the original validation set. On the expanded validation set it scored 41.87% and 67.50%, with perplexity 16.56. Across 200 trained-model continuations, the longest exact training overlap was 26 tokens. None matched in full.
 
 See the [evaluation report](docs/evaluation/NED-10M-Milestone-11C.md) for commands, prompt comparisons, limitations and performance measurements.
+
+## Milestone 12 — 25M-token experiment
+
+A fresh run completed 6,105 updates. The best checkpoint at update 6,100 scored perplexity 10.56 on original validation and 10.15 on expanded validation. See the [evaluation report](docs/evaluation/NED-10M-Milestone-12.md).

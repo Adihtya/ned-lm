@@ -581,3 +581,9 @@ All artifacts preserved locally. No push without approval.
 After activating .venv, `python -m pytest -q tests/test_evaluate_comprehensive.py` passed 19 tests and `python -m pytest -q` passed 200 in 16.40 seconds. Both exited 0.
 
 Next decision is whether to authorize a fresh 25M-token comparison for Milestone 12.
+
+## Milestone 12 — 25M-token experiment completed
+
+The interrupted run remains at checkpoint 2,700. A separate fresh run completed 6,105 updates. Its best checkpoint at 6,100 scored 10.56 original and 10.15 expanded perplexity. See the [report](docs/evaluation/NED-10M-Milestone-12.md). Local results are under `output/evaluation/12/`.
+
+`python -m pytest -q tests/test_evaluate_comprehensive.py` passed 19 tests. `python -m pytest -q` passed all 200 in 16.52 seconds. Both exited 0. Next is Milestone 13A, dataset research only.
