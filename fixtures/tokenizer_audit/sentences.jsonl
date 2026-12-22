@@ -1,31 +1,31 @@
 {"id": 1, "semantic_group_id": 1, "language": "en", "script": "Latin", "category": "greeting", "text": "Hello, how are you today?"}
 {"id": 2, "semantic_group_id": 1, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "आज आप कैसे हैं?"}
-{"id": 3, "semantic_group_id": 1, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Aaj aap kasie hain?"}
-{"id": 4, "semantic_group_id": 1, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aaj aap kaise hain?"}
+{"id": 3, "semantic_group_id": 1, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Aaj aap kaise hain?"}
+{"id": 4, "semantic_group_id": 1, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aaj aap kaise hain, boss?"}
 {"id": 5, "semantic_group_id": 2, "language": "en", "script": "Latin", "category": "greeting", "text": "Good morning!"}
 {"id": 6, "semantic_group_id": 2, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "सुप्रभात!"}
 {"id": 7, "semantic_group_id": 2, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Suprabhat!"}
-{"id": 8, "semantic_group_id": 2, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Suprabhat din!"}
+{"id": 8, "semantic_group_id": 2, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Suprabhat, din achha rahe!"}
 {"id": 9, "semantic_group_id": 3, "language": "en", "script": "Latin", "category": "greeting", "text": "Nice to meet you."}
 {"id": 10, "semantic_group_id": 3, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "आपसे मिलकर खुशी हुई।"}
 {"id": 11, "semantic_group_id": 3, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Aapse milkar khushi hui."}
-{"id": 12, "semantic_group_id": 3, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aapse milkar khushi mahsoos karti hoon."}
+{"id": 12, "semantic_group_id": 3, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aapse milkar bahut khushi hui!"}
 {"id": 13, "semantic_group_id": 4, "language": "en", "script": "Latin", "category": "conversation", "text": "What's your name?"}
 {"id": 14, "semantic_group_id": 4, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "आपका नाम क्या है?"}
 {"id": 15, "semantic_group_id": 4, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Aapka naam kya hai?"}
-{"id": 16, "semantic_group_id": 4, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aapna naam kaisa hai?"}
+{"id": 16, "semantic_group_id": 4, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aapka naam kya hai, bataiye?"}
 {"id": 17, "semantic_group_id": 5, "language": "en", "script": "Latin", "category": "conversation", "text": "Where are you from?"}
 {"id": 18, "semantic_group_id": 5, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "आप कहाँ से हैं?"}
 {"id": 19, "semantic_group_id": 5, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Aap kahan se hain?"}
-{"id": 20, "semantic_group_id": 5, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aap kahan se kahan hain?"}
+{"id": 20, "semantic_group_id": 5, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aap kahan se ho, batayenge?"}
 {"id": 21, "semantic_group_id": 6, "language": "en", "script": "Latin", "category": "conversation", "text": "Goodbye and take care."}
 {"id": 22, "semantic_group_id": 6, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "अलविदा और ध्यान रखें।"}
 {"id": 23, "semantic_group_id": 6, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Alvida aur dhyan rakhen."}
-{"id": 24, "semantic_group_id": 6, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Alvida aur dhyan rakho!"}
+{"id": 24, "semantic_group_id": 6, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Alvida, dhyan rakhna!"}
 {"id": 25, "semantic_group_id": 7, "language": "en", "script": "Latin", "category": "identity", "text": "I am Aditya."}
 {"id": 26, "semantic_group_id": 7, "language": "hi", "script": "Devanagari", "category": "identity", "text": "मैं आदित्य हूँ।"}
 {"id": 27, "semantic_group_id": 7, "language": "romanized_hindi", "script": "Latin", "category": "identity", "text": "Main Aditya hoon."}
-{"id": 28, "semantic_group_id": 7, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Main Aditya hoon?"}
+{"id": 28, "semantic_group_id": 7, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Main Aditya hoon, boss."}
 {"id": 29, "semantic_group_id": 8, "language": "en", "script": "Latin", "category": "identity", "text": "You can call me Boss."}
 {"id": 30, "semantic_group_id": 8, "language": "hi", "script": "Devanagari", "category": "identity", "text": "मैं बॉस कहलाना पसंद करता हूँ।"}
 {"id": 31, "semantic_group_id": 8, "language": "romanized_hindi", "script": "Latin", "category": "identity", "text": "Main Boss kahlana pasand karta hoon."}
@@ -33,87 +33,87 @@
 {"id": 33, "semantic_group_id": 9, "language": "en", "script": "Latin", "category": "question", "text": "What do you do?"}
 {"id": 34, "semantic_group_id": 9, "language": "hi", "script": "Devanagari", "category": "question", "text": "आप करते क्या हैं?"}
 {"id": 35, "semantic_group_id": 9, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Aap karte kya hain?"}
-{"id": 36, "semantic_group_id": 9, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aap karte kya karte hain?"}
+{"id": 36, "semantic_group_id": 9, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aap karte kya ho, batao?"}
 {"id": 37, "semantic_group_id": 10, "language": "en", "script": "Latin", "category": "question", "text": "Can you help me?"}
 {"id": 38, "semantic_group_id": 10, "language": "hi", "script": "Devanagari", "category": "question", "text": "क्या आप मेरी मदद कर सकते हैं?"}
 {"id": 39, "semantic_group_id": 10, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Kya aap meri madad kar sakte hain?"}
-{"id": 40, "semantic_group_id": 10, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya aap meri madad kar saktey hain?"}
+{"id": 40, "semantic_group_id": 10, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya aap meri madad kar sakte hain, please?"}
 {"id": 41, "semantic_group_id": 11, "language": "en", "script": "Latin", "category": "question", "text": "Is this correct?"}
 {"id": 42, "semantic_group_id": 11, "language": "hi", "script": "Devanagari", "category": "question", "text": "क्या यह सही है?"}
-{"id": 43, "semantic_group_id": 11, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Kya yeh toh sahi hai?"}
-{"id": 44, "semantic_group_id": 11, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya yeh sahi hai?"}
+{"id": 43, "semantic_group_id": 11, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Kya yeh sahi hai?"}
+{"id": 44, "semantic_group_id": 11, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya yeh sahi hai, confirm karein?"}
 {"id": 45, "semantic_group_id": 12, "language": "en", "script": "Latin", "category": "question", "text": "Why is this happening?"}
 {"id": 46, "semantic_group_id": 12, "language": "hi", "script": "Devanagari", "category": "question", "text": "क्या हो रहा है?"}
 {"id": 47, "semantic_group_id": 12, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Kya ho raha hai?"}
-{"id": 48, "semantic_group_id": 12, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya ho raha hai kaise?"}
+{"id": 48, "semantic_group_id": 12, "language": "hinglish", "script": "Latin", "category": "question", "text": "Kya ho raha hai, pata chalega?"}
 {"id": 49, "semantic_group_id": 13, "language": "en", "script": "Latin", "category": "emotion", "text": "I am very happy today."}
 {"id": 50, "semantic_group_id": 13, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "मैं आज बहुत खुश हूँ।"}
 {"id": 51, "semantic_group_id": 13, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main aaj bahut khush hoon."}
-{"id": 52, "semantic_group_id": 13, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main aaj bahut khush kardi hoon."}
+{"id": 52, "semantic_group_id": 13, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main aaj bahut khush hoon, yaar!"}
 {"id": 53, "semantic_group_id": 14, "language": "en", "script": "Latin", "category": "emotion", "text": "I feel sad right now."}
 {"id": 54, "semantic_group_id": 14, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "मैं अभी दुखी महसूस कर रहा हूँ।"}
 {"id": 55, "semantic_group_id": 14, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main ab dukhi mehsoos kar raha hoon."}
-{"id": 56, "semantic_group_id": 14, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main ab dukhi mehsoos kar rahi hoon."}
+{"id": 56, "semantic_group_id": 14, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main ab dukhi mehsoos kar raha hoon, feel kar raha hoon."}
 {"id": 57, "semantic_group_id": 15, "language": "en", "script": "Latin", "category": "emotion", "text": "This is exciting news!"}
 {"id": 58, "semantic_group_id": 15, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "यह उत्साहित करने वाली खबर है!"}
 {"id": 59, "semantic_group_id": 15, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Yeh utsahit khabar hai!"}
-{"id": 60, "semantic_group_id": 15, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Yeh utsahit khabar achhi hai."}
+{"id": 60, "semantic_group_id": 15, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Yeh utsahit khabar hai, wow!"}
 {"id": 61, "semantic_group_id": 16, "language": "en", "script": "Latin", "category": "command", "text": "Please open the door."}
 {"id": 62, "semantic_group_id": 16, "language": "hi", "script": "Devanagari", "category": "command", "text": "कृपया दरवाजा खोलें।"}
 {"id": 63, "semantic_group_id": 16, "language": "romanized_hindi", "script": "Latin", "category": "command", "text": "Kripya darwaza kholen."}
-{"id": 64, "semantic_group_id": 16, "language": "hinglish", "script": "Latin", "category": "command", "text": "Kripya darwaza khol de!"}
+{"id": 64, "semantic_group_id": 16, "language": "hinglish", "script": "Latin", "category": "command", "text": "Kripya darwaza khol de, please."}
 {"id": 65, "semantic_group_id": 17, "language": "en", "script": "Latin", "category": "command", "text": "Turn off the lights."}
 {"id": 66, "semantic_group_id": 17, "language": "hi", "script": "Devanagari", "category": "command", "text": "लाइट बंद करो।"}
 {"id": 67, "semantic_group_id": 17, "language": "romanized_hindi", "script": "Latin", "category": "command", "text": "Light band karo."}
-{"id": 68, "semantic_group_id": 17, "language": "hinglish", "script": "Latin", "category": "command", "text": "Light band karo ab!"}
+{"id": 68, "semantic_group_id": 17, "language": "hinglish", "script": "Latin", "category": "command", "text": "Light band karo, abhi!"}
 {"id": 69, "semantic_group_id": 18, "language": "en", "script": "Latin", "category": "command", "text": "Stop the car."}
 {"id": 70, "semantic_group_id": 18, "language": "hi", "script": "Devanagari", "category": "command", "text": "कार रोको।"}
 {"id": 71, "semantic_group_id": 18, "language": "romanized_hindi", "script": "Latin", "category": "command", "text": "Car roko."}
-{"id": 72, "semantic_group_id": 18, "language": "hinglish", "script": "Latin", "category": "command", "text": "Car roko na!"}
+{"id": 72, "semantic_group_id": 18, "language": "hinglish", "script": "Latin", "category": "command", "text": "Car roko, abhi!"}
 {"id": 73, "semantic_group_id": 19, "language": "en", "script": "Latin", "category": "memory", "text": "I remember our conversation."}
 {"id": 74, "semantic_group_id": 19, "language": "hi", "script": "Devanagari", "category": "memory", "text": "मैं हमारी बात याद करता हूँ।"}
 {"id": 75, "semantic_group_id": 19, "language": "romanized_hindi", "script": "Latin", "category": "memory", "text": "Main humari baat yaad karta hoon."}
-{"id": 76, "semantic_group_id": 19, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main humari baat yaad karti hoon."}
+{"id": 76, "semantic_group_id": 19, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main humari baat yaad hai, yaad karta hoon."}
 {"id": 77, "semantic_group_id": 20, "language": "en", "script": "Latin", "category": "conversation", "text": "Do you remember me?"}
-{"id": 78, "semantic_group_id": 20, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "क्या तुम मुझे याद करते ho?"}
+{"id": 78, "semantic_group_id": 20, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "क्या तुम मुझे याद करते हो?"}
 {"id": 79, "semantic_group_id": 20, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Kya tum mujhe yaad karte ho?"}
-{"id": 80, "semantic_group_id": 20, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Kya tum mujhe yaad kar rahi ho?"}
+{"id": 80, "semantic_group_id": 20, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Kya tum mujhe yaad karte ho, batao?"}
 {"id": 81, "semantic_group_id": 21, "language": "en", "script": "Latin", "category": "memory", "text": "I'll never forget this."}
 {"id": 82, "semantic_group_id": 21, "language": "hi", "script": "Devanagari", "category": "memory", "text": "मैं इसे कभी नहीं भूलूंगा।"}
 {"id": 83, "semantic_group_id": 21, "language": "romanized_hindi", "script": "Latin", "category": "memory", "text": "Main isko kabhi nahi bhoolunga."}
-{"id": 84, "semantic_group_id": 21, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main isko kabhi nahi bhoolungi."}
+{"id": 84, "semantic_group_id": 21, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main isko kabhi nahi bhoolunga, promise."}
 {"id": 85, "semantic_group_id": 22, "language": "en", "script": "Latin", "category": "conversation", "text": "And what happened next?"}
 {"id": 86, "semantic_group_id": 22, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "और फिर क्या हुआ?"}
 {"id": 87, "semantic_group_id": 22, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Aur phir kya hua?"}
-{"id": 88, "semantic_group_id": 22, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aur phir kya hua sa?"}
+{"id": 88, "semantic_group_id": 22, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aur phir kya hua, batao?"}
 {"id": 89, "semantic_group_id": 23, "language": "en", "script": "Latin", "category": "conversation", "text": "By the way, how are you?"}
-{"id": 90, "semantic_group_id": 23, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "बात-बात में आप कैसे hain?"}
+{"id": 90, "semantic_group_id": 23, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "बात-बात में आप कैसे हैं?"}
 {"id": 91, "semantic_group_id": 23, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Baat-baat mein aap kaise hain?"}
-{"id": 92, "semantic_group_id": 23, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Baat-baat mein aap kaise kaisi hain?"}
+{"id": 92, "semantic_group_id": 23, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Baat-baat mein aap kaise hain, bataiye?"}
 {"id": 93, "semantic_group_id": 24, "language": "en", "script": "Latin", "category": "question", "text": "What do you think about that?"}
-{"id": 94, "semantic_group_id": 24, "language": "hi", "script": "Devanagari", "category": "question", "text": "उस बारे में क्या सोचते hain?"}
+{"id": 94, "semantic_group_id": 24, "language": "hi", "script": "Devanagari", "category": "question", "text": "उस बारे में क्या सोचते हैं?"}
 {"id": 95, "semantic_group_id": 24, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Uss baarein mein aap kya sochte hain?"}
-{"id": 96, "semantic_group_id": 24, "language": "hinglish", "script": "Latin", "category": "question", "text": "Uss baarein Mein aap kya soch rahi hain?"}
+{"id": 96, "semantic_group_id": 24, "language": "hinglish", "script": "Latin", "category": "question", "text": "Uss baarein mein aap kya sochte hain, bataiye?"}
 {"id": 97, "semantic_group_id": 25, "language": "en", "script": "Latin", "category": "programming", "text": "Define a function in Python."}
 {"id": 98, "semantic_group_id": 25, "language": "hi", "script": "Devanagari", "category": "programming", "text": "Python में एक फंक्शन परिभाषित करें।"}
 {"id": 99, "semantic_group_id": 25, "language": "romanized_hindi", "script": "Latin", "category": "programming", "text": "Python mein ek function paribhashit karein."}
-{"id": 100, "semantic_group_id": 25, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Python mein ek function likhna shikho."}
+{"id": 100, "semantic_group_id": 25, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Python mein ek function likhna seekho."}
 {"id": 101, "semantic_group_id": 26, "language": "en", "script": "Latin", "category": "programming", "text": "Import the math module."}
 {"id": 102, "semantic_group_id": 26, "language": "hi", "script": "Devanagari", "category": "programming", "text": "गणित मॉड्यूल आयात करें।"}
-{"id": 103, "semantic_group_id": 26, "language": "romanized_hindi", "script": "Latin", "category": "programming", "text": "Ganit module ayat karein."}
-{"id": 104, "semantic_group_id": 26, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Ganit module ayat karo."}
+{"id": 103, "semantic_group_id": 26, "language": "romanized_hindi", "script": "Latin", "category": "programming", "text": "Ganit module import karein."}
+{"id": 104, "semantic_group_id": 26, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Ganit module import karo, please."}
 {"id": 105, "semantic_group_id": 27, "language": "en", "script": "Latin", "category": "programming", "text": "Write a loop structure."}
-{"id": 106, "semantic_group_id": 27, "language": "hi", "script": "Mixed", "category": "programming", "text": "एक लूप structure likhen."}
-{"id": 107, "semantic_group_id": 27, "language": "romanized_hindi", "script": "Latin", "category": "programming", "text": "Ek loop structure likhen."}
-{"id": 108, "semantic_group_id": 27, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Ek loop structure likhna seekh."}
+{"id": 106, "semantic_group_id": 27, "language": "hi", "script": "Devanagari", "category": "programming", "text": "एक लूप संरचना लिखें।"}
+{"id": 107, "semantic_group_id": 27, "language": "romanized_hindi", "script": "Latin", "category": "programming", "text": "Ek loop sanrachna likhen."}
+{"id": 108, "semantic_group_id": 27, "language": "hinglish", "script": "Latin", "category": "programming", "text": "Ek loop structure likhna seekho."}
 {"id": 109, "semantic_group_id": 28, "language": "en", "script": "Latin", "category": "complex_instruction", "text": "First, read the instructions carefully, then answer the question thoroughly."}
 {"id": 110, "semantic_group_id": 28, "language": "hi", "script": "Devanagari", "category": "complex_instruction", "text": "सबसे पहले निर्देशों को ध्यान से पढ़ें, फिर प्रश्न का विस्तार से उत्तर दें।"}
-{"id": 111, "semantic_group_id": 28, "language": "romanized_hindi", "script": "Latin", "category": "complex_instruction", "text": "Sabse pehle nirdeshon ko dhyan se padhen, phir prashn ka vishesh se uttar den."}
-{"id": 112, "semantic_group_id": 28, "language": "hinglish", "script": "Latin", "category": "complex_instruction", "text": "Sabse pehle nirdeshon ko dhyan se padho, phir prashn ka vishesh se uttar den."}
+{"id": 111, "semantic_group_id": 28, "language": "romanized_hindi", "script": "Latin", "category": "complex_instruction", "text": "Sabse pehle nirdeshon ko dhyan se padhen, phir prashn ka vistar se uttar den."}
+{"id": 112, "semantic_group_id": 28, "language": "hinglish", "script": "Latin", "category": "complex_instruction", "text": "Sabse pehle nirdeshon ko dhyan se padho, phir prashn ka vistar se uttar do."}
 {"id": 113, "semantic_group_id": 29, "language": "en", "script": "Latin", "category": "complex_instruction", "text": "Calculate the sum of all even numbers from 1 to 100 and provide the result."}
 {"id": 114, "semantic_group_id": 29, "language": "hi", "script": "Devanagari", "category": "complex_instruction", "text": "1 से 100 के सभी सम संख्याओं का योग ज्ञात करें और परिणाम प्रदान करें।"}
-{"id": 115, "semantic_group_id": 29, "language": "romanized_hindi", "script": "Latin", "category": "complex_instruction", "text": "1 se 100 ke sam sankhyon ka yoga jnan karen aur parinam pradan karen."}
-{"id": 116, "semantic_group_id": 29, "language": "hinglish", "script": "Latin", "category": "complex_instruction", "text": "1 se 100 ke sam sankhyon ka yoga jnan karen aur parinam pradan karein."}
+{"id": 115, "semantic_group_id": 29, "language": "romanized_hindi", "script": "Latin", "category": "complex_instruction", "text": "1 se 100 ke sam sankhyon ka yog gyaan karein aur parinam pradan karein."}
+{"id": 116, "semantic_group_id": 29, "language": "hinglish", "script": "Latin", "category": "complex_instruction", "text": "1 se 100 ke sam sankhyon ka yog gyaan karo aur parinam do."}
 {"id": 117, "semantic_group_id": 30, "language": "en", "script": "Latin", "category": "greeting", "text": "Hello world!"}
 {"id": 118, "semantic_group_id": 30, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "नमस्ते!"}
 {"id": 119, "semantic_group_id": 30, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Namaste!"}
@@ -121,7 +121,7 @@
 {"id": 121, "semantic_group_id": 31, "language": "en", "script": "Latin", "category": "conversation", "text": "How are you doing?"}
 {"id": 122, "semantic_group_id": 31, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "आप कैसे कर रहे हैं?"}
 {"id": 123, "semantic_group_id": 31, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Aap kaise kar rahe hain?"}
-{"id": 124, "semantic_group_id": 31, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aap kaise kar rahi hain?"}
+{"id": 124, "semantic_group_id": 31, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Aap kaise kar rahe hain, bataiye?"}
 {"id": 125, "semantic_group_id": 32, "language": "en", "script": "Latin", "category": "greeting", "text": "Have a nice day."}
 {"id": 126, "semantic_group_id": 32, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "अच्छा दिन बिताएं।"}
 {"id": 127, "semantic_group_id": 32, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Achha din bitayein."}
@@ -129,72 +129,72 @@
 {"id": 129, "semantic_group_id": 33, "language": "en", "script": "Latin", "category": "greeting", "text": "Good night and sleep well."}
 {"id": 130, "semantic_group_id": 33, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "शुभ रात्रि और अच्छी तरह से सोएं।"}
 {"id": 131, "semantic_group_id": 33, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Shubh raatri aur achchhi tarah soen."}
-{"id": 132, "semantic_group_id": 33, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Shubh raatri aur alvida leno."}
+{"id": 132, "semantic_group_id": 33, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Shubh raatri, alvida!"}
 {"id": 133, "semantic_group_id": 34, "language": "en", "script": "Latin", "category": "greeting", "text": "See you later, alligator!"}
 {"id": 134, "semantic_group_id": 34, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "थोड़ी देर बाद मिलेंगे।"}
 {"id": 135, "semantic_group_id": 34, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Thodi der baad milenge."}
-{"id": 136, "semantic_group_id": 34, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Thodi der baad milenge sa!"}
+{"id": 136, "semantic_group_id": 34, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Thodi der baad milenge!"}
 {"id": 137, "semantic_group_id": 35, "language": "en", "script": "Latin", "category": "greeting", "text": "After a while, crocodile!"}
 {"id": 138, "semantic_group_id": 35, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "कुछ देर बाद crocodile!"}
 {"id": 139, "semantic_group_id": 35, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Kuch der baad crocodile!"}
-{"id": 140, "semantic_group_id": 35, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Kuch der baad crocodile bhayankar!"}
+{"id": 140, "semantic_group_id": 35, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Kuch der baad crocodile, milenge!"}
 {"id": 141, "semantic_group_id": 36, "language": "en", "script": "Latin", "category": "identity", "text": "My name is Aditya."}
 {"id": 142, "semantic_group_id": 36, "language": "hi", "script": "Devanagari", "category": "identity", "text": "मेरा नाम आदित्य है।"}
 {"id": 143, "semantic_group_id": 36, "language": "romanized_hindi", "script": "Latin", "category": "identity", "text": "Mera naam Aditya hai."}
-{"id": 144, "semantic_group_id": 36, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Mera naam Aditya hain?"}
+{"id": 144, "semantic_group_id": 36, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Mera naam Aditya hai?"}
 {"id": 145, "semantic_group_id": 37, "language": "en", "script": "Latin", "category": "identity", "text": "I am a developer."}
 {"id": 146, "semantic_group_id": 37, "language": "hi", "script": "Devanagari", "category": "identity", "text": "मैं एक डेवलपर हूँ।"}
 {"id": 147, "semantic_group_id": 37, "language": "romanized_hindi", "script": "Latin", "category": "identity", "text": "Main ek developer hoon."}
-{"id": 148, "semantic_group_id": 37, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Main ek developer banna hoon."}
+{"id": 148, "semantic_group_id": 37, "language": "hinglish", "script": "Latin", "category": "identity", "text": "Main ek developer hoon, boss."}
 {"id": 149, "semantic_group_id": 38, "language": "en", "script": "Latin", "category": "greeting", "text": "Nice to meet you too."}
 {"id": 150, "semantic_group_id": 38, "language": "hi", "script": "Devanagari", "category": "greeting", "text": "आपसे भी मिलकर खुशी हुई।"}
 {"id": 151, "semantic_group_id": 38, "language": "romanized_hindi", "script": "Latin", "category": "greeting", "text": "Aapse bhi milkar khushi hui."}
-{"id": 152, "semantic_group_id": 38, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aapse bhi milkar khushi mahsoos hui."}
+{"id": 152, "semantic_group_id": 38, "language": "hinglish", "script": "Latin", "category": "greeting", "text": "Aapse bhi milkar bahut khushi hui!"}
 {"id": 153, "semantic_group_id": 39, "language": "en", "script": "Latin", "category": "question", "text": "How old are you?"}
 {"id": 154, "semantic_group_id": 39, "language": "hi", "script": "Devanagari", "category": "question", "text": "आपकी उम्र क्या है?"}
 {"id": 155, "semantic_group_id": 39, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Aapki umr kya hai?"}
-{"id": 156, "semantic_group_id": 39, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aapki umr kitni hai?"}
+{"id": 156, "semantic_group_id": 39, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aapki umr kitni hai, bataiye?"}
 {"id": 157, "semantic_group_id": 40, "language": "en", "script": "Latin", "category": "question", "text": "Where do you live?"}
 {"id": 158, "semantic_group_id": 40, "language": "hi", "script": "Devanagari", "category": "question", "text": "आप कहाँ रहते हैं?"}
 {"id": 159, "semantic_group_id": 40, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Aap kahan rehte hain?"}
-{"id": 160, "semantic_group_id": 40, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aap kahan reh rahi hain?"}
+{"id": 160, "semantic_group_id": 40, "language": "hinglish", "script": "Latin", "category": "question", "text": "Aap kahan rehte hain, bataiye?"}
 {"id": 161, "semantic_group_id": 41, "language": "en", "script": "Latin", "category": "question", "text": "What time is it?"}
 {"id": 162, "semantic_group_id": 41, "language": "hi", "script": "Devanagari", "category": "question", "text": "समय क्या है?"}
 {"id": 163, "semantic_group_id": 41, "language": "romanized_hindi", "script": "Latin", "category": "question", "text": "Samay kya hai?"}
-{"id": 164, "semantic_group_id": 41, "language": "hinglish", "script": "Latin", "category": "question", "text": "Samay kya hain?"}
+{"id": 164, "semantic_group_id": 41, "language": "hinglish", "script": "Latin", "category": "question", "text": "Samay kya hai, bataiye?"}
 {"id": 165, "semantic_group_id": 42, "language": "en", "script": "Latin", "category": "emotion", "text": "I am proud of you."}
 {"id": 166, "semantic_group_id": 42, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "मैं आप पर गर्व करता हूँ।"}
-{"id": 167, "semantic_group_id": 42, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main aap par gvard karta hoon."}
-{"id": 168, "semantic_group_id": 42, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main aap par gvardar hoon."}
+{"id": 167, "semantic_group_id": 42, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main aap par garv karta hoon."}
+{"id": 168, "semantic_group_id": 42, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main aap par garv karta hoon, boss!"}
 {"id": 169, "semantic_group_id": 43, "language": "en", "script": "Latin", "category": "emotion", "text": "I am sorry."}
 {"id": 170, "semantic_group_id": 43, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "मैं माफी मांगता हूँ।"}
 {"id": 171, "semantic_group_id": 43, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main maafi maangta hoon."}
-{"id": 172, "semantic_group_id": 43, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main maafi maang rahi hoon."}
+{"id": 172, "semantic_group_id": 43, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main maafi maangta hoon, sorry!"}
 {"id": 173, "semantic_group_id": 44, "language": "en", "script": "Latin", "category": "emotion", "text": "Congratulations!"}
 {"id": 174, "semantic_group_id": 44, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "बधाई हो!"}
 {"id": 175, "semantic_group_id": 44, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Badhai ho!"}
-{"id": 176, "semantic_group_id": 44, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Badhai ho! Achhi baat hai."}
+{"id": 176, "semantic_group_id": 44, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Badhai ho, achhi baat hai!"}
 {"id": 177, "semantic_group_id": 45, "language": "en", "script": "Latin", "category": "command", "text": "Wait here."}
 {"id": 178, "semantic_group_id": 45, "language": "hi", "script": "Devanagari", "category": "command", "text": "यहाँ रुकें।"}
 {"id": 179, "semantic_group_id": 45, "language": "romanized_hindi", "script": "Latin", "category": "command", "text": "Rukein yahan."}
-{"id": 180, "semantic_group_id": 45, "language": "hinglish", "script": "Latin", "category": "command", "text": "Rukein yahan rukna!"}
+{"id": 180, "semantic_group_id": 45, "language": "hinglish", "script": "Latin", "category": "command", "text": "Rukein yahan, ruk jao!"}
 {"id": 181, "semantic_group_id": 46, "language": "en", "script": "Latin", "category": "conversation", "text": "Listen to me."}
-{"id": 182, "semantic_group_id": 46, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "मेरा सुने।"}
-{"id": 183, "semantic_group_id": 46, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Mera sune."}
-{"id": 184, "semantic_group_id": 46, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Mera sune sasto."}
+{"id": 182, "semantic_group_id": 46, "language": "hi", "script": "Devanagari", "category": "conversation", "text": "मेरी सुनो।"}
+{"id": 183, "semantic_group_id": 46, "language": "romanized_hindi", "script": "Latin", "category": "conversation", "text": "Meri suno."}
+{"id": 184, "semantic_group_id": 46, "language": "hinglish", "script": "Latin", "category": "conversation", "text": "Meri suno, please!"}
 {"id": 185, "semantic_group_id": 47, "language": "en", "script": "Latin", "category": "command", "text": "Follow me."}
-{"id": 186, "semantic_group_id": 47, "language": "hi", "script": "Devanagari", "category": "command", "text": "मेरा पीछे चलो।"}
+{"id": 186, "semantic_group_id": 47, "language": "hi", "script": "Devanagari", "category": "command", "text": "मेरे पीछे चलो।"}
 {"id": 187, "semantic_group_id": 47, "language": "romanized_hindi", "script": "Latin", "category": "command", "text": "Mere peeche chalo."}
-{"id": 188, "semantic_group_id": 47, "language": "hinglish", "script": "Latin", "category": "command", "text": "Mere peeche chalo na!"}
+{"id": 188, "semantic_group_id": 47, "language": "hinglish", "script": "Latin", "category": "command", "text": "Mere peeche chalo, chalo!"}
 {"id": 189, "semantic_group_id": 48, "language": "en", "script": "Latin", "category": "memory", "text": "I will never forget you."}
 {"id": 190, "semantic_group_id": 48, "language": "hi", "script": "Devanagari", "category": "memory", "text": "मैं आपको कभी नहीं भूलूंगा।"}
 {"id": 191, "semantic_group_id": 48, "language": "romanized_hindi", "script": "Latin", "category": "memory", "text": "Main aapko kabhi nahi bhoolunga."}
-{"id": 192, "semantic_group_id": 48, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main aapko kabhi nahi bhoolungi."}
+{"id": 192, "semantic_group_id": 48, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Main aapko kabhi nahi bhoolunga, promise!"}
 {"id": 193, "semantic_group_id": 49, "language": "en", "script": "Latin", "category": "memory", "text": "Do you remember our first meeting?"}
 {"id": 194, "semantic_group_id": 49, "language": "hi", "script": "Devanagari", "category": "memory", "text": "क्या हमारी पहली मुलाकात याद है?"}
 {"id": 195, "semantic_group_id": 49, "language": "romanized_hindi", "script": "Latin", "category": "memory", "text": "Kya hamari pehli mulaaqat yaad hai?"}
-{"id": 196, "semantic_group_id": 49, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Kya hamari pehli mulaaqat yaad rahi hai?"}
+{"id": 196, "semantic_group_id": 49, "language": "hinglish", "script": "Latin", "category": "memory", "text": "Kya hamari pehli mulaaqat yaad hai, batao?"}
 {"id": 197, "semantic_group_id": 50, "language": "en", "script": "Latin", "category": "emotion", "text": "I miss you."}
 {"id": 198, "semantic_group_id": 50, "language": "hi", "script": "Devanagari", "category": "emotion", "text": "मैं तुम्हें याद करता हूँ।"}
 {"id": 199, "semantic_group_id": 50, "language": "romanized_hindi", "script": "Latin", "category": "emotion", "text": "Main tumhe yaad karta hoon."}
-{"id": 200, "semantic_group_id": 50, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main tumhe bohot yaad karta hoon."}
+{"id": 200, "semantic_group_id": 50, "language": "hinglish", "script": "Latin", "category": "emotion", "text": "Main tumhe bohot yaad karta hoon!"}

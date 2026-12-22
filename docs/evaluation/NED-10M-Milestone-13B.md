@@ -18,14 +18,17 @@ This report presents the comprehensive tokenizer audit for NED-10M, analyzing to
 | Language | Mean Token Count | Median | Min | Max | Std Dev | Tokens/Word | Tokens/Char | Roundtrip Rate | Truncation Rate | Remaining Context |
 |----------|-----------------|--------|-----|-----|---------|-------------|-------------|----------------|-----------------|-------------------|
 | English | 8.94 | 8.0 | 5 | 28 | 3.86 | 2.2683 | 0.4408 | 1.0 (100%) | 0.0% | 247.06 |
-| Hindi | 57.60 | 53.5 | 21 | 196 | 30.99 | 13.0119 | 2.6701 | 1.0 (100%) | 0.0% | 198.08 |
-| Romanized Hindi | 15.86 | 14.5 | 7 | 42 | 6.61 | 3.6858 | 0.6578 | 1.0 (100%) | 0.0% | 240.18 |
-| Hinglish | 17.34 | 16.0 | 9 | 42 | 6.20 | 3.4321 | 0.6306 | 1.0 (100%) | 0.0% | 238.54 |
+| Hindi | 58.66 | 54.5 | 21 | 196 | 30.97 | 13.0972 | 2.7095 | 1.0 (100%) | 0.0% | 197.34 |
+| Romanized Hindi | 15.82 | 14.5 | 7 | 42 | 6.59 | 3.6925 | 0.6585 | 1.0 (100%) | 0.0% | 240.18 |
+| Hinglish | 18.72 | 17.0 | 10 | 41 | 5.75 | 3.4859 | 0.6062 | 1.0 (100%) | 0.0% | 237.28 |
 
-**Relative token costs** (vs English):
-- Hindi: 6.443× more tokens
-- Romanized Hindi: 1.774× more tokens
-- Hinglish: 1.9396× more tokens
+**Mean token count relative to English**
+
+- Hindi used 6.562× the English mean.
+- Romanized Hindi used 1.770× the English mean.
+- Hinglish used 2.094× the English mean.
+
+Some examples labeled Hinglish contain only Romanized Hindi. Treat these ratios as descriptive of this fixture. They cannot isolate the cost of switching languages.
 
 Hindi requires significantly more tokens due to Devanagari script mapping to the Latin-character-based 4096-vocabulary tokenizer. Romanized Hindi and Hinglish show moderate increases.
 
