@@ -582,6 +582,24 @@ After activating .venv, `python -m pytest -q tests/test_evaluate_comprehensive.p
 
 Next decision is whether to authorize a fresh 25M-token comparison for Milestone 12.
 
+# Session 15 · Milestone 13B corrective implementation
+
+Completed Milestone 13B corrective implementation:
+
+- Fixed tokenizer audit fixtures: 200 distinct sentences across 4 languages (50 English, 50 Hindi Devanagari, 50 Romanized Hindi, 50 Hinglish) in 50 matched semantic groups with 4 distinct variants each
+- Fixed unknown token calculation: dynamically retrieves special token IDs (PAD=0, BOS=1, EOS=2) from tokenizer metadata; excludes them from unknown token count; counts only genuine out-of-vocabulary tokens
+- Implemented ned/tokenizer_audit.py with frozen tokenizer loading, sentence analysis, and full audit pipeline
+- Implemented tests/test_tokenizer_audit.py with 26 regression tests including: unknown token calculation, fixture integrity, benchmark reproducibility
+- Generated fresh benchmark results: summary.json, sentence_metrics.jsonl, language_comparison.csv, unicode_results.json, conversation_format_results.json
+- Updated Milestone 13A documentation with corrected metrics (throughput: 7647.714 tokens/sec, story retention perplexity ceiling: 11.1641002, context: 256 tokens, NED-350M: 350M parameters, total experimental budget: 21000 tokens) and added verified source URLs
+- Created docs/evaluation/NED-10M-Milestone-13B.md with detailed evaluation results
+- Verified benchmark reproducibility: 200/200 records consistent (fixture text matches measured, encoded IDs match, decoded text matches, token count matches, semantic group IDs match, unknown token counts correct)
+- Fixture SHA-256 recorded in summary.json for traceability
+
+After activating .venv, `python -m pytest -q tests/test_tokenizer_audit.py` passed 26 tests and `python -m pytest -q` passed 226 in under 60 seconds.
+
+Milestone 13A dataset research reviewed and corrected. Ready for Milestone 13B benchmark validation.
+
 ## Milestone 12 — 25M-token experiment completed
 
 The interrupted run remains at checkpoint 2,700. A separate fresh run completed 6,105 updates. Its best checkpoint at 6,100 scored 10.56 original and 10.15 expanded perplexity. See the [report](docs/evaluation/NED-10M-Milestone-12.md). Local results are under `output/evaluation/12/`.
